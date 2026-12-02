@@ -3,13 +3,16 @@ Changes for ry-verify
 
 Newest first. Versioning is MAJOR.MINOR.PATCH.
 
-7.304.0
+7.305.0
 -------
 
-  - verify: without iw(8) the regulatory domain WARNs as not applied
+  - verify: a missing cpupower.service hints pacman -Syu cpupower; a
+    missing kernel image hints pacman -Syu, not pacman -S
+  - verify: a missing iw(8) hints pacman -Syu iw, without --needed
+  - consistency: the checksum section header spells out versus
 
 
-7.260.0 - 7.303.0
+7.260.0 - 7.304.0
 -----------------
 
   - guard: 7.260.0 fish_read_limit is pinned to 1 GiB; 7.264.0 a few-byte
@@ -26,6 +29,7 @@ Newest first. Versioning is MAJOR.MINOR.PATCH.
     7.267.0 a lapse at the dmesg or ruleset read WARNs as a lapse
   - verify: 7.274.0 a GKeyFile key with a tab before its [locale] parses; a
     lapse in a permission loop says the rest went unchecked
+  - verify: 7.304.0 without iw(8) the regulatory domain WARNs as not applied
   - report: 7.264.0 --report is gone (exit 2) and exit 1 no longer means
     an unwritten report
   - logging: 7.260.0 new VERIFY_ESP_LAYOUT_FAIL and VERIFY_STATIC_READ_FAIL

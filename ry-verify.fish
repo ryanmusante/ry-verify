@@ -1,9 +1,9 @@
 #!/usr/bin/env fish
-# ry-verify v7.304.0 (2026-11-26) — CachyOS config verifier for the Beelink GTR9 Pro (gfx1151)
+# ry-verify v7.305.0 (2026-12-01) — CachyOS config verifier for the Beelink GTR9 Pro (gfx1151)
 if begin; set -lx LC_ALL C; status filename | string match -qr -- '^(-|Standard input|/dev/(stdin|fd/0)|/proc/self/fd/0)$'; or status stack-trace | string match -q -- '*from sourcing*'; end; echo "[ERR] ry-verify: must be run as a file, not sourced or piped (use ./ry-verify.fish)" >&2; return 1; end
 
 # ── HEADER: VERSION + EXIT CODES + PROFILE CONSTANTS ──
-set -g VERSION "7.304.0"; set -g EXIT_OK 0; set -g EXIT_FAIL 1; set -g EXIT_USAGE 2; set -g EXIT_PREFLIGHT 3; set -g EXIT_DRIFT 10
+set -g VERSION "7.305.0"; set -g EXIT_OK 0; set -g EXIT_FAIL 1; set -g EXIT_USAGE 2; set -g EXIT_PREFLIGHT 3; set -g EXIT_DRIFT 10
 set -g EXIT_GEN_NOFN 11; set -g EXIT_GEN_NOUUID 12; set -g EXIT_GEN_SYSCTL 13; set -g EXIT_GEN_ENVD 14 # internal gen-fail sentinels (fn return only)
 set -g EXIT_AS_MISUSE 250 # internal sentinel (fn return only)
 status job-control none; set -g IFS \n\ \t; set -g fish_read_limit 1073741824 # config.fish job control, IFS or read limit would steer this run
@@ -179,7 +179,7 @@ if test "$_fish_ok" -eq 0; test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] 
 set --erase _fish_ver _fish_parts _fish_minor _fish_ok
 if not status test-feature regex-easyesc; test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] fish feature regex-easyesc is off — JSONL escaping needs it (drop no-regex-easyesc from fish_features)" >&2; _ry_exit $EXIT_PREFLIGHT; end
 set -l _ry_iu (set -U -n | string match -r -- $_ry_irx); set --erase _ry_irx # set -q sees a universal: refuse it
-if set -q _ry_iu[1]; test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] fish universal variable(s) named like internal state: $_ry_iu — clear with: set -eU $_ry_iu" >&2; _ry_exit $EXIT_PREFLIGHT; end
+if set -q _ry_iu[1]; test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] fish universal variable(s) named like internal state: $_ry_iu — clear with: set --erase -U $_ry_iu" >&2; _ry_exit $EXIT_PREFLIGHT; end
 set --erase _ry_iu
 
 # ── TMP ROOT (PINNED /tmp) + COREUTILS + FINDMNT PROBES ──
@@ -1399,7 +1399,7 @@ function _vsb_entry_images --argument-names boot --description "_vsb_entries sub
         _fail "  $_n: missing, empty, or not a file: $_gone"; set -l _fx "sudo mkinitcpio -P"; set -l _pb (string replace -r -- '^(.*/)?vmlinuz-' '' "$_kl")
         if contains -- "$_kl" $_gone # its package restores the kernel, and its hooks the initramfs
             set _fx "reinstall the package that provides $_kl"
-            test "$_pb" != "$_kl"; and command -q pacman; and command pacman -Qq -- "$_pb" >/dev/null 2>&1; and set _fx "sudo pacman -S "(string escape -- "$_pb")
+            test "$_pb" != "$_kl"; and command -q pacman; and command pacman -Qq -- "$_pb" >/dev/null 2>&1; and set _fx "sudo pacman -Syu "(string escape -- "$_pb")
         end
         _info "  ↳ System may not boot — $_fx"
     end
@@ -1798,7 +1798,7 @@ function _vsc_strays --description "_verify_static_checksum sub: Unmanaged files
 end
 function _verify_static_checksum --description "Verify installed bytes vs generator output (SHA-256 on mismatch), recovery copies, strays"
     _echo "CHECKSUM VERIFICATION"
-    _echo "── Embedded vs installed ──"
+    _echo "── Embedded versus installed ──"
     for dst in $SYSTEM_DESTINATIONS
         _vsc_check_one "$dst"; test $status -eq 2; or continue
         test "$dst" = "$SYSTEM_DESTINATIONS[-1]"; or _info "  ↳ Remaining system files skipped (sudo cache lapsed)"; break # one lapse, one WARN
@@ -2264,7 +2264,7 @@ function _vrsv_chk_resolved --argument-names rec_str --description "_vrsv_sys_un
 end
 function _vrsv_chk_cpupower --argument-names rec_str --description "_vrsv_sys_units sub: Check cpupower.service (RemainAfterExit oneshot reads active)"
     set -l rec (string split ':' -- "$rec_str")
-    if test "$rec[1]" = not-found; _warn "  cpupower.service: not installed (cpupower is a CachyOS default; pacman database may be stale)"; return 0; end
+    if test "$rec[1]" = not-found; _warn "  cpupower.service: not installed"; _info "  ↳ Install missing: sudo pacman -Syu cpupower"; return 0; end
     if test "$rec[1]" = ERR_NO_DATA; _warn "  cpupower.service: systemctl state unavailable (absent or no running manager) — cannot verify"; return 0; end
     if contains -- "$rec[2]" active reloading refreshing
         if test "$rec[3]" = enabled
@@ -2541,7 +2541,7 @@ function _vre_regdom --description "_verify_runtime_env sub: Wireless regulatory
     _echo "── Wireless regulatory domain ──"
     if not command -q iw
         _warn "  Regulatory domain: iw(8) absent — $COUNTRY not applied until iw is installed (cachyos-iw-set-regdomain needs it)"
-        _info "  ↳ Install missing: sudo pacman -Syu --needed iw"; return 0
+        _info "  ↳ Install missing: sudo pacman -Syu iw"; return 0
     end
     set -l _rg (command env LC_ALL=C iw reg get 2>/dev/null); set -l _rg_rc $status
     if test "$_rg_rc" -ne 0; _info "  Regulatory domain: iw reg get failed (rc=$_rg_rc; no nl80211 support, or the Wi-Fi driver is not loaded) — cannot query (expected $COUNTRY)"; return 0; end # a failed query is no verdict
@@ -2865,11 +2865,9 @@ set -g _RY_EXIT_CODE 0
 _init_runtime
 switch "$MODE"
     case verify
-        _ry_verify_all
-        _set_exit $status
+        _ry_verify_all; _set_exit $status
     case check
-        _ry_do_check
-        _set_exit $status
+        _ry_do_check; _set_exit $status
     case '*'
         _log "ERR: Unknown mode: $MODE"
         _msg_print --force ERR "Unknown mode: $MODE"
