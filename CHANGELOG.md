@@ -3,16 +3,15 @@ Changes for ry-verify
 
 Newest first. Versioning is MAJOR.MINOR.PATCH.
 
-7.305.0
+7.306.0
 -------
 
-  - verify: a missing cpupower.service hints pacman -Syu cpupower; a
-    missing kernel image hints pacman -Syu, not pacman -S
-  - verify: a missing iw(8) hints pacman -Syu iw, without --needed
-  - consistency: the checksum section header spells out versus
+  - verify: active swap devices are read from /proc/swaps; zram is OK, no
+    device WARNs, any other INFOs; xswap with zswap off WARNs
+  - logging: new SWAP_RUNTIME key (devices, zram)
 
 
-7.260.0 - 7.304.0
+7.260.0 - 7.305.0
 -----------------
 
   - guard: 7.260.0 fish_read_limit is pinned to 1 GiB; 7.264.0 a few-byte
@@ -30,6 +29,9 @@ Newest first. Versioning is MAJOR.MINOR.PATCH.
   - verify: 7.274.0 a GKeyFile key with a tab before its [locale] parses; a
     lapse in a permission loop says the rest went unchecked
   - verify: 7.304.0 without iw(8) the regulatory domain WARNs as not applied
+  - verify: 7.305.0 a missing cpupower.service hints pacman -Syu cpupower;
+    a missing kernel image hints pacman -Syu, not pacman -S
+  - verify: 7.305.0 a missing iw(8) hints pacman -Syu iw, without --needed
   - report: 7.264.0 --report is gone (exit 2) and exit 1 no longer means
     an unwritten report
   - logging: 7.260.0 new VERIFY_ESP_LAYOUT_FAIL and VERIFY_STATIC_READ_FAIL
@@ -39,6 +41,7 @@ Newest first. Versioning is MAJOR.MINOR.PATCH.
     abbreviations; refusals read refusing to; --help groups its sections
   - consistency: 7.276.0 the preset-directory probe quotes its test operands;
     7.300.0 boot-entry hints are dash-joined fixes with no Run: label
+  - consistency: 7.305.0 the checksum section header spells out versus
 
 
 7.256.0 - 7.258.0

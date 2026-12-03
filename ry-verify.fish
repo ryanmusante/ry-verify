@@ -1,9 +1,9 @@
 #!/usr/bin/env fish
-# ry-verify v7.305.0 (2026-12-01) — CachyOS config verifier for the Beelink GTR9 Pro (gfx1151)
+# ry-verify v7.306.0 (2026-12-02) — CachyOS config verifier for the Beelink GTR9 Pro (gfx1151)
 if begin; set -lx LC_ALL C; status filename | string match -qr -- '^(-|Standard input|/dev/(stdin|fd/0)|/proc/self/fd/0)$'; or status stack-trace | string match -q -- '*from sourcing*'; end; echo "[ERR] ry-verify: must be run as a file, not sourced or piped (use ./ry-verify.fish)" >&2; return 1; end
 
 # ── HEADER: VERSION + EXIT CODES + PROFILE CONSTANTS ──
-set -g VERSION "7.305.0"; set -g EXIT_OK 0; set -g EXIT_FAIL 1; set -g EXIT_USAGE 2; set -g EXIT_PREFLIGHT 3; set -g EXIT_DRIFT 10
+set -g VERSION "7.306.0"; set -g EXIT_OK 0; set -g EXIT_FAIL 1; set -g EXIT_USAGE 2; set -g EXIT_PREFLIGHT 3; set -g EXIT_DRIFT 10
 set -g EXIT_GEN_NOFN 11; set -g EXIT_GEN_NOUUID 12; set -g EXIT_GEN_SYSCTL 13; set -g EXIT_GEN_ENVD 14 # internal gen-fail sentinels (fn return only)
 set -g EXIT_AS_MISUSE 250 # internal sentinel (fn return only)
 status job-control none; set -g IFS \n\ \t; set -g fish_read_limit 1073741824 # config.fish job control, IFS or read limit would steer this run
@@ -2517,7 +2517,27 @@ function _vre_fstab_live --description "_verify_runtime_env sub: Live ext4 mount
     end
 end
 
-# ── VERIFY-RUNTIME: ENVIRONMENT (NTSYNC + REGDOM + BLUETOOTH ROLES) ──
+# ── VERIFY-RUNTIME: ENVIRONMENT (SWAP + NTSYNC + REGDOM + BLUETOOTH ROLES) ──
+function _vre_swap --description "_verify_runtime_env sub: Active swap devices from /proc/swaps (zram expected)"
+    _echo "── Swap ──"
+    set -l _sw (command cat -- /proc/swaps 2>/dev/null); set -l _rc $status
+    if test "$_rc" -ne 0; _warn "  Swap: /proc/swaps unreadable (rc=$_rc) — swap state unverified"; return 0; end
+    set -l _n 0; set -l _z 0
+    for _l in $_sw
+        set -l _f (string match -rg -- '^(\S+)\s+(\S+)\s+(\d+)\s+\d+\s+(-?\d+)' "$_l"); set -q _f[4]; or continue # the header row has no digits
+        set _n (math $_n + 1); set -l _sz (math -s1 "$_f[3] / 1048576")
+        if string match -q -- '/dev/zram*' "$_f[1]"
+            set _z (math $_z + 1); _ok "  Swap: $_f[1] active ($_sz GiB, priority $_f[4])"
+        else
+            _info "  Swap: $_f[1] active ($_f[2], $_sz GiB, priority $_f[4]) — not zram"
+        end
+    end
+    test "$_n" -eq 0; and _warn "  Swap: no active swap device — zram is the swap path (systemctl status systemd-zram-setup@zram0.service)"
+    if test -d /sys/kernel/mm/xswap; and string match -q N -- (command cat -- /sys/module/zswap/parameters/enabled 2>/dev/null)
+        _warn "  Swap: /sys/kernel/mm/xswap present while zswap is off (zswap.enabled=0) — xswap cannot create a device"
+    end
+    _log "SWAP_RUNTIME: devices=$_n zram=$_z"
+end
 function _vre_ntsync --description "_verify_runtime_env sub: Check ntsync state via _ntsync_state dispatch"
     _echo "── ntsync support ──"; set -l _ns (_ntsync_state)
     switch "$_ns"
@@ -2580,7 +2600,7 @@ function _vre_bluez_roles --description "_verify_runtime_env sub: No HFP/HSP pro
 end
 
 # ── VERIFY-RUNTIME: ENV ORCHESTRATOR (_verify_runtime_env) ──
-function _verify_runtime_env --description "Verify ENV_VARS, sysctl, fstab, ntsync, regdom, and Bluetooth roles runtime"; _vre_envvars; _vre_sysctl_runtime; _vre_fstab; _vre_fstab_live; _vre_ntsync; _vre_regdom; _vre_bluez_roles; end
+function _verify_runtime_env --description "Verify ENV_VARS, sysctl, fstab, swap, ntsync, regdom, and Bluetooth roles runtime"; _vre_envvars; _vre_sysctl_runtime; _vre_fstab; _vre_fstab_live; _vre_swap; _vre_ntsync; _vre_regdom; _vre_bluez_roles; end
 
 # ── VERIFY-RUNTIME: SESSION + PERMS ──
 function _vrs_nm_perms --description "_verify_runtime_session sub: NetworkManager system-connections perms (0600 root:root)"
