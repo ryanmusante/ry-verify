@@ -216,7 +216,7 @@ Newest first. Versioning is MAJOR.MINOR.PATCH.
   - verify: 7.195.1 module params derive from KERNEL_PARAMS; 7.197.0 exact
     integer compare; 7.198.0 read back every token; 7.200.0 connectivity off
   - verify: 7.202.0 - 7.207.0 a symlinked destination fails once at checksum,
-    its perms row INFO; 7.206.0 bluetooth keys in emission order
+    its perms row INFO; 7.206.0 Bluetooth keys in emission order
   - verify: 7.203.0 - 7.208.0 labels read Wi-Fi and kernel.watchdog; 7.207.0 a
     sudo bail closes its section; 7.211.0 unset ENV_VARS name daemon-reload
   - report: 7.214.0 --report runs --verify and writes an HTML report;
