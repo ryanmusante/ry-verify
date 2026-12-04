@@ -3,15 +3,18 @@ Changes for ry-verify
 
 Newest first. Versioning is MAJOR.MINOR.PATCH.
 
-7.306.0
+7.307.0
 -------
 
-  - verify: active swap devices are read from /proc/swaps; zram is OK, no
-    device WARNs, any other INFOs; xswap with zswap off WARNs
-  - logging: new SWAP_RUNTIME key (devices, zram)
+  - verify: a missing EXPECTED_VULKAN_PKGS member hints pacman -Syu,
+    without --needed
+  - readme: Quick Start clones to ~/src/ry-verify; the 60-ry- entry runs
+    pacman -Qo on the files the warning names, not on modprobe.d/*
+  - readme: exit 3 names the fish 3.6 gate; TERM=dumb disables color;
+    the Environment state row names the xswap check
 
 
-7.260.0 - 7.305.0
+7.260.0 - 7.306.0
 -----------------
 
   - guard: 7.260.0 fish_read_limit is pinned to 1 GiB; 7.264.0 a few-byte
@@ -32,10 +35,13 @@ Newest first. Versioning is MAJOR.MINOR.PATCH.
   - verify: 7.305.0 a missing cpupower.service hints pacman -Syu cpupower;
     a missing kernel image hints pacman -Syu, not pacman -S
   - verify: 7.305.0 a missing iw(8) hints pacman -Syu iw, without --needed
+  - verify: 7.306.0 active swap devices are read from /proc/swaps; zram is
+    OK, no device WARNs, any other INFOs; xswap with zswap off WARNs
   - report: 7.264.0 --report is gone (exit 2) and exit 1 no longer means
     an unwritten report
   - logging: 7.260.0 new VERIFY_ESP_LAYOUT_FAIL and VERIFY_STATIC_READ_FAIL
     keys; 7.265.0 every run logs KERNEL_RELEASE
+  - logging: 7.306.0 new SWAP_RUNTIME key (devices, zram)
   - consistency: 7.264.0 messages read user bus
   - consistency: 7.273.0 - 7.275.0 messages drop sentence periods and
     abbreviations; refusals read refusing to; --help groups its sections
