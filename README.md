@@ -1,8 +1,8 @@
 # ry-verify
 
-**Version 7.307.0** · [Changelog](CHANGELOG.md)
+**Version 7.308.0** · [Changelog](CHANGELOG.md)
 
-ry-verify is the standalone audit of the GTR9 Pro CachyOS profile that [ry-install](https://github.com/ryanmusante/ry-install) deploys. `ry-verify.fish` regenerates all 18 [Managed Files](#managed-files) in memory, compares them with the installed bytes, then reads live kernel-cmdline, hardware, module, sysctl, unit, Wi-Fi, fstab, swap, and session state; `--verify` reports every check, and `--check` probes silently for drift.
+ry-verify is the standalone audit of the GTR9 Pro CachyOS profile that [ry-install](https://github.com/ryanmusante/ry-install) deploys. `ry-verify.fish` regenerates all 18 [Managed Files](#managed-files) in memory, compares them with the installed bytes, then reads live kernel-cmdline, hardware, module, sysctl, unit, logind, resolved, Wi-Fi, fstab, swap, and session state; `--verify` reports every check, and `--check` probes silently for drift.
 
 ## Quick Start
 
@@ -73,8 +73,8 @@ The 18 files are enumerated in [ry-install](https://github.com/ryanmusante/ry-in
 | Runtime › Kernel cmdline | live `/proc/cmdline`, kernel parser rejections |
 | Runtime › Hardware state | GPU DPM level, CPU governor, EPP, `EXPECTED_SCALING_DRIVER`, `amd_pstate` status, prefcore, `dynamic_epp` (7.1 and 7.2 kernels), boost |
 | Runtime › Module state | module parameters, `nowatchdog` via `kernel.watchdog`, NVMe I/O scheduler, blacklists |
-| Runtime › Service state | `conf.d`-implied and `EXPECTED_SERVICES` units, live nftables input policy drop and IPv4 ping accept, `MASK` units inactive, user-scope units, firewall posture |
-| Runtime › Wi-Fi state | Wi-Fi interface and connection, NetworkManager effective backend (`NetworkManager --print-config`), unmanaged Wi-Fi P2P device |
+| Runtime › Service state | `conf.d`-implied and `EXPECTED_SERVICES` units, live nftables input policy drop and IPv4 ping accept, `MASK` units inactive, live logind `Handle*Key` settings and resolved mDNS and LLMNR (`busctl`), user-scope units, firewall posture |
+| Runtime › Wi-Fi state | Wi-Fi interface and connection, NetworkManager effective backend (`NetworkManager --print-config`), live power save on a connected device (`iw`), unmanaged Wi-Fi P2P device |
 | Runtime › Environment state | session `ENV_VARS`, live sysctl via `/proc/sys`, fstab ext4 entries, live ext4 mount options, active swap devices (`/proc/swaps`), xswap while zswap is off, `/dev/ntsync`, wireless regulatory domain, no HFP/HSP profile on a connected Bluetooth card (`pactl`) unless `WP_BLUEZ_ROLES` adds one |
 | Runtime › File permissions | NetworkManager system-connections permissions, installed file modes, parent directories of managed files (a symlinked directory is checked at its target) |
 

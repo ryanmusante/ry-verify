@@ -1,9 +1,9 @@
 #!/usr/bin/env fish
-# ry-verify v7.307.0 (2026-12-03) — CachyOS config verifier for the Beelink GTR9 Pro (gfx1151)
+# ry-verify v7.308.0 (2026-12-03) — CachyOS config verifier for the Beelink GTR9 Pro (gfx1151)
 if begin; set -lx LC_ALL C; status filename | string match -qr -- '^(-|Standard input|/dev/(stdin|fd/0)|/proc/self/fd/0)$'; or status stack-trace | string match -q -- '*from sourcing*'; end; echo "[ERR] ry-verify: must be run as a file, not sourced or piped (use ./ry-verify.fish)" >&2; return 1; end
 
 # ── HEADER: VERSION + EXIT CODES + PROFILE CONSTANTS ──
-set -g VERSION "7.307.0"; set -g EXIT_OK 0; set -g EXIT_FAIL 1; set -g EXIT_USAGE 2; set -g EXIT_PREFLIGHT 3; set -g EXIT_DRIFT 10
+set -g VERSION "7.308.0"; set -g EXIT_OK 0; set -g EXIT_FAIL 1; set -g EXIT_USAGE 2; set -g EXIT_PREFLIGHT 3; set -g EXIT_DRIFT 10
 set -g EXIT_GEN_NOFN 11; set -g EXIT_GEN_NOUUID 12; set -g EXIT_GEN_SYSCTL 13; set -g EXIT_GEN_ENVD 14 # internal gen-fail sentinels (fn return only)
 set -g EXIT_AS_MISUSE 250 # internal sentinel (fn return only)
 status job-control none; set -g IFS \n\ \t; set -g fish_read_limit 1073741824 # config.fish job control, IFS or read limit would steer this run
@@ -2326,7 +2326,20 @@ function _vrsv_fw_posture --description "_verify_runtime_services sub: Firewall 
     end
     _info "  Firewall posture: ufw=$_ufw nft_rules=$_nft"
 end
-function _vrsv_wifi --description "_verify_runtime_services sub: Wi-Fi + NM backend + NM state + P2P device"
+function _vrsv_wifi_powersave --argument-names ifc --description "_vrsv_wifi sub: Live Wi-Fi power save (iw) vs NM_WIFI_POWERSAVE on a connected device"
+    test -n "$ifc"; and contains -- "$NM_WIFI_POWERSAVE" 2 3; or return 0 # 0 and 1 leave the driver's state alone
+    if not command -q iw; _info "  Wi-Fi power save: iw(8) absent — cannot query (wifi.powersave=$NM_WIFI_POWERSAVE)"; return 0; end
+    set -l _want off; test "$NM_WIFI_POWERSAVE" = 3; and set _want on
+    set -l _ps (command env LC_ALL=C iw dev $ifc get power_save 2>/dev/null | string match -rg -- '^Power save: (on|off)$')
+    if test "$_ps" = "$_want"
+        _ok "  Wi-Fi power save: $_ps (wifi.powersave=$NM_WIFI_POWERSAVE live)"
+    else if test -n "$_ps"
+        _warn "  Wi-Fi power save: $_ps (expected: $_want) — restart NetworkManager to apply wifi.powersave=$NM_WIFI_POWERSAVE; else the connection profile sets its own powersave"
+    else
+        _info "  Wi-Fi power save: iw dev $ifc get power_save gave no state — cannot query"
+    end
+end
+function _vrsv_wifi --description "_verify_runtime_services sub: Wi-Fi + NM backend + NM state + power save + P2P device"
     _echo "WIFI STATE"
     if test "$_RY_PROFILE_USES_WIFI_BACKEND" = false
         _info "  NetworkManager not managed — skipping Wi-Fi state checks"; return 0
@@ -2347,7 +2360,7 @@ function _vrsv_wifi --description "_verify_runtime_services sub: Wi-Fi + NM back
         test -n "$nm_wifi_enabled"; and _info "  NetworkManager Wi-Fi radio: $nm_wifi_enabled"
         set -l wifi_state (command env LC_ALL=C nmcli -t -f TYPE,STATE device 2>/dev/null | string match -rg -- '^wifi:(.*)$')[1]
         if test "$wifi_state" = connected
-            _ok "  Wi-Fi device: connected"
+            _ok "  Wi-Fi device: connected"; _vrsv_wifi_powersave $wlan_iface
         else if test -n "$wifi_state"
             _warn "  Wi-Fi device: $wifi_state (not connected)"
         end
@@ -2383,6 +2396,37 @@ function _vrsv_masked_inactive --description "_verify_runtime_services sub: MASK
     end
 end
 
+# ── VERIFY-RUNTIME: LIVE SETTINGS (LOGIND KEYS + RESOLVED MDNS/LLMNR OVER THE SYSTEM BUS) ──
+function _bus_prop --argument-names dest path iface prop --description "_vrsv_live_conf sub: One string property off the system bus, without bus activation"
+    command busctl --system --auto-start=no call $dest $path org.freedesktop.DBus.Properties Get ss $iface $prop 2>/dev/null | string match -rg -- '^v s "(.*)"$'
+end
+function _vrsv_live_conf --description "_verify_runtime_services sub: logind keys + resolved mDNS/LLMNR as the running daemons hold them"
+    _echo "── logind and resolved (live) ──"
+    if not command -q busctl; _info "  Live settings: busctl(1) absent — cannot query logind or resolved"; return 0; end
+    set -l _off; set -l _unread
+    for _k in $LOGIND_IGNORE_KEYS
+        set -l _v (_bus_prop org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager $_k)
+        if test -z "$_v"; set -a _unread $_k; else if test "$_v" != ignore; set -a _off "$_k=$_v"; end
+    end
+    if set -q _off[1]
+        _warn "  logind live: $_off (expected: ignore) — reboot if 99-cachyos-logind.conf is new; else it is missing or outranked by another logind.conf.d drop-in"
+    else if not set -q _unread[1]
+        _ok "  logind live: "(count $LOGIND_IGNORE_KEYS)" Handle*Key settings ignore"
+    end
+    set -q _unread[1]; and _info "  logind live: "(count $_unread)" key(s) not readable over the system bus (no bus, or a systemd that does not expose them) — unverified: $_unread"
+    set -l _rs (_unit_state_padded systemd-resolved.service); contains -- "$_rs[2]" active reloading refreshing; or return 0 # the unit row reports a resolved that is down
+    for _kv in "MulticastDNS=$RESOLVED_MDNS" "LLMNR=$RESOLVED_LLMNR"
+        set -l _p (string split -m1 '=' -- $_kv); set -l _v (_bus_prop org.freedesktop.resolve1 /org/freedesktop/resolve1 org.freedesktop.resolve1.Manager $_p[1])
+        if test "$_v" = "$_p[2]"
+            _ok "  resolved live: $_kv"
+        else if test -n "$_v"
+            _warn "  resolved live: $_p[1]=$_v (expected: $_p[2]) — sudo systemctl restart systemd-resolved.service; else 99-cachyos-resolved.conf is missing or outranked by another resolved.conf.d drop-in"
+        else
+            _info "  resolved live: $_p[1] not readable over the system bus — unverified"
+        end
+    end
+end
+
 # ── VERIFY-RUNTIME: USER-SCOPE UNITS ──
 function _vrsv_user_units --description "_verify_runtime_services sub: Check plasma-powerdevil not failed; other failed user units warn"
     _echo "── User units (runtime) ──"
@@ -2400,7 +2444,7 @@ function _vrsv_user_units --description "_verify_runtime_services sub: Check pla
 end
 
 # ── VERIFY-RUNTIME: SERVICES ORCHESTRATOR (_verify_runtime_services) ──
-function _verify_runtime_services --description "Verify system units, masked-unit inactivity, user units, firewall posture, and Wi-Fi runtime"; _echo "SERVICE STATE"; _vrsv_sys_units; _vrsv_masked_inactive; _vrsv_user_units; _vrsv_fw_posture; _vrsv_wifi; return 0; end
+function _verify_runtime_services --description "Verify system units, masked units, live logind/resolved settings, user units, firewall, Wi-Fi"; _echo "SERVICE STATE"; _vrsv_sys_units; _vrsv_masked_inactive; _vrsv_live_conf; _vrsv_user_units; _vrsv_fw_posture; _vrsv_wifi; return 0; end
 
 # ── VERIFY-RUNTIME: ENVIRONMENT (SESSION ENV_VARS + LIVE SYSCTL) ──
 function _sysd_env_value --description "_vre_envvars sub: Decode a show-environment value (\$'...' quoting)"

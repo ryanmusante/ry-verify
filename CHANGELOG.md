@@ -3,18 +3,17 @@ Changes for ry-verify
 
 Newest first. Versioning is MAJOR.MINOR.PATCH.
 
-7.307.0
+7.308.0
 -------
 
-  - verify: a missing EXPECTED_VULKAN_PKGS member hints pacman -Syu,
-    without --needed
-  - readme: Quick Start clones to ~/src/ry-verify; the 60-ry- entry runs
-    pacman -Qo on the files the warning names, not on modprobe.d/*
-  - readme: exit 3 names the fish 3.6 gate; TERM=dumb disables color;
-    the Environment state row names the xswap check
+  - verify: logind's live Handle*Key settings and resolved's live mDNS and
+    LLMNR are read over the system bus; a difference WARNs
+  - verify: on a connected Wi-Fi device, live power save is read with iw
+    against NM_WIFI_POWERSAVE; a difference WARNs
+  - readme: the Service state and Wi-Fi state rows name the live checks
 
 
-7.260.0 - 7.306.0
+7.260.0 - 7.307.0
 -----------------
 
   - guard: 7.260.0 fish_read_limit is pinned to 1 GiB; 7.264.0 a few-byte
@@ -37,6 +36,8 @@ Newest first. Versioning is MAJOR.MINOR.PATCH.
   - verify: 7.305.0 a missing iw(8) hints pacman -Syu iw, without --needed
   - verify: 7.306.0 active swap devices are read from /proc/swaps; zram is
     OK, no device WARNs, any other INFOs; xswap with zswap off WARNs
+  - verify: 7.307.0 a missing EXPECTED_VULKAN_PKGS member hints pacman -Syu,
+    without --needed
   - report: 7.264.0 --report is gone (exit 2) and exit 1 no longer means
     an unwritten report
   - logging: 7.260.0 new VERIFY_ESP_LAYOUT_FAIL and VERIFY_STATIC_READ_FAIL
