@@ -1,6 +1,6 @@
 # ry-verify
 
-**Version 7.308.0** · [Changelog](CHANGELOG.md)
+**Version 7.309.0** · [Changelog](CHANGELOG.md)
 
 ry-verify is the standalone audit of the GTR9 Pro CachyOS profile that [ry-install](https://github.com/ryanmusante/ry-install) deploys. `ry-verify.fish` regenerates all 18 [Managed Files](#managed-files) in memory, compares them with the installed bytes, then reads live kernel-cmdline, hardware, module, sysctl, unit, logind, resolved, Wi-Fi, fstab, swap, and session state; `--verify` reports every check, and `--check` probes silently for drift.
 
@@ -41,7 +41,7 @@ Each run that passes argument parsing, other than `--help` and `--version`, writ
 | Code | Meaning |
 |---|---|
 | `0` | OK — success, `WARN`-only runs, and a clean `--check` |
-| `1` | a `--verify` mismatch, or `-h`/`-v` output that could not be written |
+| `1` | a `--verify` mismatch, or `-h`/`-v` output lost to a full or broken stdout, or under fish 3 a closed one (fish 4 reopens a closed stdout on `/dev/null`) |
 | `2` | bad arguments or root misuse — except a valid `--check` run as root, which exits `3` silently |
 | `3` | a missing dependency; uncached sudo that no TTY prompt resolved; a failed gate; a fish universal variable named like internal state; fish older than 3.6 or an unparsable fish version; fish's `regex-easyesc` feature turned off; failed config validation; an unusable HOME or log tree; under `--check`, a CPU not matching `EXPECTED_CPU_MATCH` unless overridden via [Environment Overrides](#environment-overrides), or a probe that reaches no verdict before any drift (a sudo lapse, an unreadable `/proc/cmdline`, a `systemctl` error); `--check` stays silent |
 | `10` | drift — `--check` found drift from the managed baseline |
@@ -69,7 +69,7 @@ The 18 files are enumerated in [ry-install](https://github.com/ryanmusante/ry-in
 | Static › Packages | `PKGS_ADD` and `EXPECTED_VULKAN_PKGS` present, `PKGS_DEL` absent, `pacman.conf` `IgnorePkg` and `ParallelDownloads` |
 | Static › Services | `MASK` unit state, plus admin-scope masks not in `MASK` |
 | Static › Syntax validation | live `mkinitcpio.conf` `HOOKS` presence — ordering is not re-checked here |
-| Static › Checksum verification | installed bytes compared with generator output, a symlinked destination rejected rather than followed, root-UUID fallback compare, `.ry.bak` copies in `~/ry-install/backups/` non-empty, no directory at a `.ry.bak` name, stray files beside managed files |
+| Static › Checksum verification | installed bytes compared with generator output, a symlinked destination rejected rather than followed, root-UUID fallback compare, `.ry.bak` and `.ry.orig` copies in `~/ry-install/backups/` non-empty, no directory at their names, `.ry.absent` markers listed, stray files beside managed files |
 | Runtime › Kernel cmdline | live `/proc/cmdline`, kernel parser rejections |
 | Runtime › Hardware state | GPU DPM level, CPU governor, EPP, `EXPECTED_SCALING_DRIVER`, `amd_pstate` status, prefcore, `dynamic_epp` (7.1 and 7.2 kernels), boost |
 | Runtime › Module state | module parameters, `nowatchdog` via `kernel.watchdog`, NVMe I/O scheduler, blacklists |

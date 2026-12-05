@@ -1,10 +1,40 @@
 Changes for ry-verify
 =====================
 
-Newest first. Versioning is MAJOR.MINOR.PATCH.
+Newest first. Versioning is MAJOR.MINOR.PATCH. There is no entry for 7.253
+or for 7.259.
 
-7.308.0
--------
+7.309.0 (2026-12-05)
+--------------------
+
+  - cli: --help says -h and -v exit 1 when stdout is full or broken, or
+    closed under fish 3, as fish 4 reopens a closed one on /dev/null; its
+    Files lines name the .ry.orig copy and the .ry.absent marker
+  - verify: an enabled bluetooth.service on a host with no Bluetooth
+    controller WARNs that its start condition skips it, and --check reads
+    only its enabled state; it FAILed and --check exited 10
+  - verify: no NetworkManager keyfile, or a Wi-Fi device not connected,
+    while a wired link is connected is INFO; both WARNed
+  - verify: a failed dmesg while sudo is cached reads dmesg failed (rc=N),
+    not journalctl and dmesg both empty
+  - verify: a directory or other non-regular file at a managed path reads
+    Not a regular file, not File NOT FOUND
+  - verify: .ry.orig copies in ~/ry-install/backups are checked as the
+    .ry.bak ones are, and BACKUP_SWEEP counts both; a .ry.absent marker
+    is listed as a file ry-install created; a .ry.orig beside a managed
+    file, from before 7.176.0, reads as the original
+  - verify: the first boot entry missing KERNEL_PARAMS tokens is followed
+    by one hint, which names the file the options come from and ends in
+    sudo sdboot-manage gen
+  - readme: the exit codes and the Checksum row follow these changes
+  - changelog: dates its two newest entries, names the versions with no
+    entry, and adds the 7.307.0 README clone path and the 7.251.0 -
+    7.252.0 log keys HARDWARE_MATCH and ROOT_UUID_OK
+  - license: SPDX and copyright lines head the script
+
+
+7.308.0 (2026-12-03)
+--------------------
 
   - verify: logind's live Handle*Key settings and resolved's live mDNS and
     LLMNR are read over the system bus; a difference WARNs
@@ -49,6 +79,7 @@ Newest first. Versioning is MAJOR.MINOR.PATCH.
   - consistency: 7.276.0 the preset-directory probe quotes its test operands;
     7.300.0 boot-entry hints are dash-joined fixes with no Run: label
   - consistency: 7.305.0 the checksum section header spells out versus
+  - readme: 7.307.0 Quick Start clones into ~/src/ry-verify
 
 
 7.256.0 - 7.258.0
@@ -138,7 +169,8 @@ Newest first. Versioning is MAJOR.MINOR.PATCH.
   - verify: 7.252.0 a linux entry with no options line FAILs as missing
     every KERNEL_PARAMS token
   - logging: 7.247.0 a failed date leaves the header ts empty;
-    7.250.0 the preflight log starts early
+    7.250.0 the preflight log starts early; 7.251.0 - 7.252.0 new
+    HARDWARE_MATCH and ROOT_UUID_OK keys
 
 
 7.235.0 - 7.245.0

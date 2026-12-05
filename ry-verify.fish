@@ -1,9 +1,11 @@
 #!/usr/bin/env fish
-# ry-verify v7.308.0 (2026-12-03) — CachyOS config verifier for the Beelink GTR9 Pro (gfx1151)
+# ry-verify v7.309.0 (2026-12-05) — CachyOS config verifier for the Beelink GTR9 Pro (gfx1151)
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Ryan Musante
 if begin; set -lx LC_ALL C; status filename | string match -qr -- '^(-|Standard input|/dev/(stdin|fd/0)|/proc/self/fd/0)$'; or status stack-trace | string match -q -- '*from sourcing*'; end; echo "[ERR] ry-verify: must be run as a file, not sourced or piped (use ./ry-verify.fish)" >&2; return 1; end
 
 # ── HEADER: VERSION + EXIT CODES + PROFILE CONSTANTS ──
-set -g VERSION "7.308.0"; set -g EXIT_OK 0; set -g EXIT_FAIL 1; set -g EXIT_USAGE 2; set -g EXIT_PREFLIGHT 3; set -g EXIT_DRIFT 10
+set -g VERSION "7.309.0"; set -g EXIT_OK 0; set -g EXIT_FAIL 1; set -g EXIT_USAGE 2; set -g EXIT_PREFLIGHT 3; set -g EXIT_DRIFT 10
 set -g EXIT_GEN_NOFN 11; set -g EXIT_GEN_NOUUID 12; set -g EXIT_GEN_SYSCTL 13; set -g EXIT_GEN_ENVD 14 # internal gen-fail sentinels (fn return only)
 set -g EXIT_AS_MISUSE 250 # internal sentinel (fn return only)
 status job-control none; set -g IFS \n\ \t; set -g fish_read_limit 1073741824 # config.fish job control, IFS or read limit would steer this run
@@ -49,7 +51,8 @@ function _ry_show_help --description "Display usage information and available op
         "" \
         "Exit codes:" \
         "  0 OK · 1 verification failure · 2 usage · 3 preflight · 10 drift (--check)" \
-        "  Signals exit 128+N; -h and -v exit 1 when stdout cannot be written" \
+        "  Signals exit 128+N; -h and -v exit 1 when stdout is full or broken," \
+        "  or closed under fish 3 (fish 4 reopens a closed stdout on /dev/null)" \
         "" \
         "Environment (details in README.md):" \
         "  RY_INSTALL_SKIP_HARDWARE_CHECK=1" \
@@ -61,7 +64,8 @@ function _ry_show_help --description "Display usage information and available op
         "" \
         "Files:" \
         "  Log      ~/ry-install/logs/YYYY-MM-DD/MODE-YYYYMMDD-HHMMSS±ZZZZ-PID.jsonl" \
-        "  Backups  ~/ry-install/backups/<slash-encoded path>.ry.bak" \
+        "  Backups  ~/ry-install/backups/<slash-encoded path>.ry.bak (latest)," \
+        "           .ry.orig (first), .ry.absent (no file before ry-install)" \
         ""
 end
 
@@ -1045,6 +1049,8 @@ function _chk_file --argument-names filepath --description "Verify file exists; 
         sudo -n test -f "$filepath" 2>/dev/null; and _ok "File exists: $filepath"; and return 0
         if not sudo -n true 2>/dev/null; _warn "$filepath: sudo cache lapsed — cannot determine presence"; _log "CHECK_FILE_SUDO_LAPSE: $filepath"; return 1; end
     end
+    set -l _su false; _is_system_dst "$filepath"; and command -q sudo; and set _su true
+    _as $_su test -e "$filepath" 2>/dev/null; and begin; _fail "Not a regular file: $filepath"; return 1; end # a directory or device: present, not missing
     _fail "File NOT FOUND: $filepath"; return 1
 end
 function _cg_access_ok --argument-names file label use_sudo --description "Preflight read access check (use_sudo: sudo-mediated probe)"
@@ -1354,7 +1360,7 @@ end
 
 # ── VERIFY-STATIC: BOOT (ENTRIES + ORCHESTRATOR) ──
 function _vsb_entry_options --description "_vsb_entries sub: Assert each non-fallback linux entry carries every KERNEL_PARAMS token"
-    set -l _chk 0
+    set -l _chk 0; set -l _stale false
     for _e in $argv
         set -l _n (command basename -- "$_e")
         string match -qr -- '-fallback\.conf$' "$_n"; and continue # sdboot-manage names them *-fallback.conf
@@ -1373,6 +1379,8 @@ function _vsb_entry_options --description "_vsb_entries sub: Assert each non-fal
             _ok "  $_n: all "(count $KERNEL_PARAMS)" kernel parameters present"
         else
             _fail "  $_n: missing "(count $_missing)": $_missing"
+            test "$_stale" = true; or _info "  ↳ The entries take their options from LINUX_OPTIONS in /etc/sdboot-manage.conf (systemd-boot-manager 22+: /etc/kernel/cmdline); redeploy a file that lacks the tokens with ry-install --install-file, then rebuild — sudo sdboot-manage gen"
+            set _stale true
         end
     end
     test "$_chk" -eq 0; and begin; _fail "  No non-fallback linux entry: none carries KERNEL_PARAMS"; _info "  ↳ The next boot gets no profile kernel parameters — sudo sdboot-manage gen"; end
@@ -1733,22 +1741,26 @@ function _vsc_mismatch --argument-names dst sl expected actual note --descriptio
 end
 
 # ── VERIFY-STATIC: BACKUPS + STRAYS + DRIVER (_verify_static_checksum + _ry_verify_static) ──
-function _vsc_backups --description "_verify_static_checksum sub: .ry.bak recovery copies non-empty; live under _RY_BACKUP_DIR"
-    _echo "── Recovery copies ──"; set -l _present 0; set -l _empty; set -l _odd
+function _vsc_backups --description "_verify_static_checksum sub: .ry.bak and .ry.orig recovery copies non-empty; live under _RY_BACKUP_DIR"
+    _echo "── Recovery copies ──"; set -l _present 0; set -l _empty; set -l _odd; set -l _absent
     for _dst in $_RY_BACKUP_TARGETS /etc/fstab # the only files ry-install backs up
-        set -l _cand (_ry_bak_path "$_dst")
-        if not test -f "$_cand"; test -d "$_cand"; and not test -L "$_cand"; and set -a _odd "$_cand"; continue; end # a real dir blocks the next copy
-        set _present (math $_present + 1); test -s "$_cand"; or set -a _empty "$_cand"
+        set -l _bk (_ry_bak_path "$_dst")
+        test -f (string replace -r -- '\.ry\.bak$' .ry.absent "$_bk"); and set -a _absent "$_dst" # ry-install created it: nothing to restore
+        for _cand in $_bk (string replace -r -- '\.ry\.bak$' .ry.orig "$_bk") # the latest copy, and the first, which the uninstall restores
+            if not test -f "$_cand"; test -d "$_cand"; and not test -L "$_cand"; and set -a _odd "$_cand"; continue; end # a real dir blocks the copy
+            set _present (math $_present + 1); test -s "$_cand"; or set -a _empty "$_cand"
+        end
     end
     if test "$_present" -eq 0
-        _info "  No $_RY_BACKUP_SUFFIX copies (no run has rewritten a boot file or fstab, the copy failed, or they were removed by hand)"
+        _info "  No $_RY_BACKUP_SUFFIX or .ry.orig copies (no run has rewritten a boot file or fstab, the copy failed, or they were removed by hand)"
     else if test (count $_empty) -gt 0
-        _fail "  $_RY_BACKUP_SUFFIX: "(count $_empty)" of $_present empty — unusable for recovery: $_empty"
+        _fail "  $_RY_BACKUP_SUFFIX/.ry.orig: "(count $_empty)" of $_present empty — unusable for recovery: $_empty"
     else
-        _ok "  $_RY_BACKUP_SUFFIX: $_present present, all non-empty"
+        _ok "  $_RY_BACKUP_SUFFIX/.ry.orig: $_present present, all non-empty"
     end
-    set -q _odd[1]; and _warn "  $_RY_BACKUP_SUFFIX: a directory holds the name, so the next ry-install backup there fails: $_odd"
-    _log "BACKUP_SWEEP: suffix=$_RY_BACKUP_SUFFIX present=$_present empty="(count $_empty)" odd="(count $_odd); set -l _legacy
+    set -q _odd[1]; and _warn "  $_RY_BACKUP_SUFFIX/.ry.orig: a directory holds the name, so ry-install keeps no copy there: $_odd"
+    set -q _absent[1]; and _info "  No file before ry-install (.ry.absent; the uninstall removes it): $_absent"
+    _log "BACKUP_SWEEP: suffix=$_RY_BACKUP_SUFFIX+.ry.orig present=$_present empty="(count $_empty)" odd="(count $_odd); set -l _legacy
     for _dst in $_RY_BACKUP_TARGETS /etc/fstab
         _as true test -f "$_dst$_RY_BACKUP_SUFFIX" 2>/dev/null; and set -a _legacy "$_dst$_RY_BACKUP_SUFFIX"
     end
@@ -1756,7 +1768,7 @@ function _vsc_backups --description "_verify_static_checksum sub: .ry.bak recove
     for _dst in $SYSTEM_DESTINATIONS $USER_DESTINATIONS /etc/fstab
         set -l _su false; _is_system_dst "$_dst"; and set _su true; _as $_su test -f "$_dst.ry.orig" 2>/dev/null; and set -a _stray "$_dst.ry.orig"
     end
-    test (count $_stray) -gt 0; and _info "  Stray .ry.orig from older releases (mechanism removed; left in place): $_stray"; return 0
+    test (count $_stray) -gt 0; and _info "  .ry.orig beside a managed file, from releases before 7.176.0: the original, left in place (ry-install seeds backups/*.ry.orig from it): $_stray"; return 0
 end
 function _vsc_strays --description "_verify_static_checksum sub: Unmanaged files beside the managed destinations"
     _echo "── Stray files ──"; set -l _all $SYSTEM_DESTINATIONS $USER_DESTINATIONS; set -l _dirs; set -l _stray; set -l _skip 0; set -l _lapsed false; set -l _stale_ry (_ry_stale_ry_dropins)
@@ -1874,7 +1886,7 @@ function _svc_chk_expected --description "_check_phase_units sub: EXPECTED_SERVI
                     test "$_nl" -eq 0; or _check_drift CHECK_UNIT_DRIFT "unit=$unit reason=ruleset-not-live"
                 end
             else
-                contains -- "$active" active reloading refreshing; or _check_drift CHECK_UNIT_DRIFT "unit=$unit active=$active expected=active" # RemainAfterExit oneshots read active
+                contains -- "$active" active reloading refreshing; or begin; test "$unit" = bluetooth.service; and not test -d /sys/class/bluetooth; end; or _check_drift CHECK_UNIT_DRIFT "unit=$unit active=$active expected=active" # RemainAfterExit oneshots read active; no Bluetooth controller: its start condition skips it, a re-run cannot start it
             end
             test "$ufs" = enabled; or _check_drift CHECK_UNIT_DRIFT "unit=$unit ufs=$ufs expected=enabled"
         end
@@ -1989,7 +2001,7 @@ function _vrk_param_rejects --description "_verify_runtime_kparams sub: Kernel p
     _echo "── Kernel parameter acceptance ──"; set -l _krn; set -l _dmn ""
     command -q journalctl; and set _krn (command journalctl -q -k -b 0 --no-pager -o cat 2>/dev/null) # -q: no '-- No entries --' line to read as kernel text
     if not string match -q -- '*Kernel command line:*' $_krn; and command -q dmesg # empty or rotated past boot: the ring buffer may hold it
-        set -l _dm (_as true dmesg 2>/dev/null); or sudo -n true 2>/dev/null; or set _dmn "; dmesg unread: sudo cache lapsed"; test -z "$_krn"; or string match -q -- '*Kernel command line:*' $_dm; and set _krn $_dm # a lapse is not an empty buffer
+        set -l _dm (_as true dmesg 2>/dev/null); set -l _dmrc $status; test "$_dmrc" -eq 0; or begin; sudo -n true 2>/dev/null; and set _dmn "; dmesg failed (rc=$_dmrc)"; or set _dmn "; dmesg unread: sudo cache lapsed"; end; test -z "$_krn"; or string match -q -- '*Kernel command line:*' $_dm; and set _krn $_dm # a lapse is not an empty buffer
     end
     if test -z "$_krn"
         set -l _why "journalctl and dmesg both empty"; test -n "$_dmn"; and set _why "journalctl empty$_dmn"; _warn "  Kernel ring buffer unreadable ($_why) — token acceptance unverified"; _log "KPARAM_REJECT_SCAN_SKIP: ring buffer unreadable$_dmn"
@@ -2290,6 +2302,14 @@ function _vrsv_sys_units --description "_verify_runtime_services sub: Check conf
                 _vrsv_chk_cpupower "$_rec"
             case nftables.service
                 _vrsv_chk_nftables $_u "$_rec"
+            case bluetooth.service # bluez: ConditionPathIsDirectory=/sys/class/bluetooth; with no controller nothing starts it
+                if test -d /sys/class/bluetooth; or contains -- "$_v[1]" not-found ERR_NO_DATA; or contains -- "$_v[2]" active reloading refreshing
+                    _vrsv_chk_active_enabled $_u "$_rec"
+                else if test "$_v[3]" = enabled
+                    _warn "  $_u: $_v[2] (enabled) — no Bluetooth controller (/sys/class/bluetooth absent): its start condition skips it"
+                else
+                    _fail "  $_u: $_v[2] and $_v[3] (expected: enabled; with no Bluetooth controller it stays inactive)"
+                end
             case '*'
                 _vrsv_chk_active_enabled $_u "$_rec"
         end
@@ -2358,9 +2378,11 @@ function _vrsv_wifi --description "_verify_runtime_services sub: Wi-Fi + NM back
         set -l nm_wifi_enabled (command env LC_ALL=C nmcli -t -f WIFI general 2>/dev/null | string trim --); set -l _nrc $pipestatus[1]
         if test "$_nrc" -ne 0; _info "  NetworkManager Wi-Fi state: nmcli failed (rc=$_nrc; NetworkManager may not be running) — radio, device, and P2P unverified"; return 0; end # the unit row counts it
         test -n "$nm_wifi_enabled"; and _info "  NetworkManager Wi-Fi radio: $nm_wifi_enabled"
-        set -l wifi_state (command env LC_ALL=C nmcli -t -f TYPE,STATE device 2>/dev/null | string match -rg -- '^wifi:(.*)$')[1]
+        set -l _devs (command env LC_ALL=C nmcli -t -f TYPE,STATE device 2>/dev/null); set -l wifi_state (string match -rg -- '^wifi:(.*)$' $_devs)[1]
         if test "$wifi_state" = connected
             _ok "  Wi-Fi device: connected"; _vrsv_wifi_powersave $wlan_iface
+        else if test -n "$wifi_state"; and string match -qr -- '^ethernet:connected' $_devs # as the connections row: a wired-only host is not a Wi-Fi fault
+            _info "  Wi-Fi device: $wifi_state (a wired link is connected)"
         else if test -n "$wifi_state"
             _warn "  Wi-Fi device: $wifi_state (not connected)"
         end
@@ -2660,7 +2682,7 @@ function _vrs_nm_perms --description "_verify_runtime_session sub: NetworkManage
     set -l _ld (string match -rv -- '/\.[^/]*$|~$|\.[A-Za-z0-9]{6}$|\.(?i:pem|der)$' $conn_files) # keyfile skips hidden, ~, mkstemp, .pem, .der
     if set -q _ld[1]
         test "$bad_perms" -eq 0; and _ok "  NetworkManager connections: "(count $_ld)" file(s) with correct permissions"
-    else if begin; command grep -q -- 'wifi.backend=' "$nm_dropin" 2>/dev/null; or begin; not test -r "$nm_dropin"; and sudo -n grep -q -- 'wifi.backend=' "$nm_dropin" 2>/dev/null; end; end # sudo fallback if drop-in is 0600
+    else if begin; command grep -q -- 'wifi.backend=' "$nm_dropin" 2>/dev/null; or begin; not test -r "$nm_dropin"; and sudo -n grep -q -- 'wifi.backend=' "$nm_dropin" 2>/dev/null; end; end; and not command env LC_ALL=C nmcli -t -f TYPE,STATE device 2>/dev/null | string match -qr -- '^ethernet:connected' # sudo fallback if drop-in is 0600; a connected wired link runs on NetworkManager's in-memory profile (/run), no file
         _warn "  NetworkManager connections: no connection files (Wi-Fi may not auto-connect)"
     else
         _info "  NetworkManager connections: no connection files found"
