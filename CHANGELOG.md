@@ -4,6 +4,145 @@ Changes for ry-verify
 Newest first. Versioning is MAJOR.MINOR.PATCH. There is no entry for 7.253
 or for 7.259.
 
+7.310.0 (2026-12-09)
+--------------------
+
+  - preflight: NM_WIFI_BACKEND, NM_LOG_LEVEL, NM_DISPATCHER_LOGLEVELMAX, and
+    EXPECTED_SCALING_DRIVER must be one bare word, and LOGIND_IGNORE_KEYS
+    entries letters only, or the run exits 3; a newline in one passed, and
+    in a drop-in key it added lines that read as expected
+  - preflight: a refused embedded value prints through string escape, on
+    stderr and in the JSONL line, so a newline reads \n; it read as a space
+  - preflight: a password prompt that fails after a verifypw let sudo -v
+    pass unasked logs and prints sudo's own reason, such as 3 incorrect
+    password attempts; it named timestamp_timeout=0 or verifypw
+  - preflight: a dated log directory at mode 700 that the user cannot write,
+    owned by another user or on a read-only mount, exits 3 with Cannot write
+    to log directory; it failed the mv -T probe, which blamed mktemp and
+    inode or space limits
+  - guard: a sourced or piped run is refused whatever language fish 4.3+'s
+    status language set picks, and a run through process substitution, such
+    as fish <(cat ry-verify.fish), is refused as piped; status language set
+    outranks LC_ALL=C, so a sourced run went on in the calling shell and
+    left its cleanup armed to end that shell at its next SIGINT, and process
+    substitution ran in any language
+  - guard: a sourced or piped run exits 1 at the guard, where it returned:
+    in an interactive eval a top-level return only set $status, so the
+    refusal printed and the script ran on, and fish 3.0 to 3.3 could not
+    parse the file (exit 127)
+  - verify: an empty .ry.orig, the whole copy of a boot file that was empty
+    before ry-install first rewrote it, and an empty .ry.bak beside it list
+    the file as INFO, as a .ry.absent marker does; any other empty copy
+    WARNs, as one a release before 7.309.0 cut short; every empty copy
+    FAILed as unusable for recovery, and such a .ry.orig, which no run
+    replaces, on every --verify
+  - verify: a .ry.orig from before 7.176.0 beside a managed file other than
+    a boot file or the fstab reads as its only copy; it read as seeding
+    backups/*.ry.orig, which ry-install does for those 5 alone
+  - verify: the missing-tokens hint names where systemd-boot-manager 22, and
+    23 and later, take the entries' options from
+  - verify: a mkinitcpio.conf line ending in \ joins the next one when the \
+    splits a word or sits in an open quote or (, as bash joins it before
+    mkinitcpio reads HOOKS, MODULES, or COMPRESSION; a quoted value lost the
+    tokens after the break, which read MISSING
+  - verify: an sdboot-manage.conf key other than LINUX_OPTIONS whose line
+    ends in CR LF reads MISSING, as bash keeps the CR and sdboot-manage
+    skips the key; it read present
+  - verify: a preset _config is read as mkinitcpio -P reads it: ${p}_config,
+    else ALL_config, for each preset in PRESETS, an exported one included; a
+    _config for a preset PRESETS does not build WARNed, and an exported
+    ALL_config got no row
+  - verify: a FIFO at a managed path reads unreadable in the checksum rows
+    and is drift to --check; reading it waited for a writer, so neither
+    --verify nor --check finished
+  - verify: the kernel parameter scan reads only one-line kernel records,
+    takes the boot marker only where a record starts with it, and FAILs a
+    token only on the kernel's own command-line or module-parameter
+    complaint naming it, skipping a filesystem's Unknown parameter line; any
+    local user could FAIL working tokens with a tmpfs mount option, a file
+    name holding a newline, or text standing in for the boot lines
+  - verify: an Unknown kernel command line parameters line that lists
+    split_lock_detect beside another token, as splash on a kernel before
+    7.1, counts as an unrelated complaint; the row read No kernel parser
+    rejections this boot
+  - verify: Wi-Fi power save is read on the connected Wi-Fi device; with two
+    adapters it read the first by name, which may be idle
+  - verify: a user manager that does not answer while its bus socket
+    remains, as after a crash, WARNs that user-unit health is unverified; it
+    read the unit not present
+  - verify: a missing /etc/fstab, or a dangling link at it, reads not found
+    in both fstab checks, as ry-install says; it read not readable, or a
+    sudo lapse
+  - verify: the ESP layout FAIL for an XBOOTLDR $BOOT names the vfat ESP the
+    findmnt fallback found, as ry-install's refusal does; it read no ESP
+    found
+  - verify: a file's mode and owner rows print control bytes in its name as
+    ?, as the stray-file rows do; a NetworkManager keyfile named after an
+    SSID with ESC bytes could erase its own FAIL row
+  - verify: the live logind and resolved reads give up after 3 s, and no
+    answer to the first logind key marks all unverified; a logind that held
+    its bus name but never answered stalled --verify for 200 s
+  - verify: the Bluetooth roles check runs pactl with PULSE_COOKIE set to
+    /dev/zero unless one is set, so libpulse writes no cookie; it created
+    ~/.config/pulse/cookie when none existed yet
+  - verify: the root NetworkManager --print-config probe passes an empty
+    --intern-config, so it writes nothing; as root, NetworkManager wrote a
+    missing or stale /var/lib/NetworkManager/NetworkManager-intern.conf
+  - verify: the Bluetooth roles check runs pactl only while
+    pipewire-pulse.service or pulseaudio.service is active, and otherwise
+    skips with INFO; on a --verify before any audio client had run, its
+    pactl socket-activated pipewire-pulse, which started PipeWire,
+    WirePlumber, rtkit, and polkit
+  - verify: a FIFO or other non-regular file at /etc/mkinitcpio.conf, at a
+    NetworkManager conf file, or named *.preset in /etc/mkinitcpio.d no
+    longer hangs --verify; awk, NetworkManager --print-config, grep, and cat
+    each waited on it for a writer, as the RV-C4-02 fix covered only the
+    checksum read
+  - verify: --verify WARNs first when the root is a btrfs subvolume, ZFS,
+    device-mapper, or md RAID, which ry-install refuses to deploy on, so the
+    boot configuration rows compare against a cmdline and HOOKS that root
+    cannot boot with; --check stays silent
+  - verify: the Bluetooth roles check points pactl at the per-user server
+    socket unless PULSE_SERVER is set, so libpulse creates no runtime
+    directory; with no socket it WARNs the HFP/HSP state unverified
+  - verify: the NetworkManager connections row counts a keyfile whose name
+    holds a newline once, and skips a name only where it ends in ~, a
+    mkstemp suffix, .pem, or .der, as NetworkManager does
+  - verify: a pacman -Qq that fails reading pacman.conf or an Include= file
+    only root reads lists the local database through root's pacman-conf
+    DBPath, read as the user with no config, and the WARN names pacman.conf,
+    its Include= files, and the local database; the package rows were all
+    skipped as a local-database read error; root's pacman is never run, as
+    its gpg can rewrite the keyring's trustdb
+  - configuration: expect the corrected 99-ry-perf.rules NVMe and
+    nftables.conf ICMPv6 comments ry-install 7.310.0 deploys; a copy from an
+    earlier ry-install reads MISMATCH until it is re-deployed
+  - cli: --help and the README say a sourced or piped run exits 1, refused
+    before any option is read
+  - cli: a script path with a newline before its end stays whole in the
+    Usage line, the JSONL header argv, and the --check override hint, and
+    the argparse and root-guard messages give its whole file name, a control
+    character or an invalid byte in it as ?; split at the newline, -h
+    printed two Usage lines and the hint was logged twice, each with half
+    the path
+  - cli: --help says -h and -v are honored before the root guard; it said
+    before all checks, though a sourced or piped run exits 1 first
+  - cli: the argument errors and the root-guard refusal show fish 3's code
+    point past U+10FFFF as ?, as a C1 control; under fish 3.6 and 3.7 a
+    UTF-8-shaped sequence past U+10FFFF reached stderr raw
+  - cleanup: the child reaper leaves the jobs fish's startup files started,
+    such as a config.fish background job; it sent them SIGTERM, and SIGKILL
+    to one that outlived the grace
+  - logging: a value with a UTF-8-shaped sequence past U+10FFFF becomes
+    U+FFFD under fish 3 too, so the JSONL line stays UTF-8; the
+    SUDO_CACHE_NONINTERACTIVE line reads refusing to, as 7.273.0 - 7.275.0
+    has every refusal read
+  - readme: Exit Codes lists the 128+N signal exits that --help names and
+    the sourced or piped exit 1, and Usage says fish itself first warns on
+    stderr when HOME names a missing or unwritable directory; the Checksum
+    and Environment state rows and the user-bus note follow these changes
+
+
 7.309.0 (2026-12-05)
 --------------------
 
