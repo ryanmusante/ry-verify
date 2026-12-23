@@ -8,6 +8,21 @@ not every release before it has an entry. A release that was not published by
 itself has the date and the link of the next one. Until 7.189.0 this script
 was part of the ry-install repository, and those releases link there.
 
+## Unreleased
+
+### Added
+
+- Link the [verification and drift guide](README.pdf) from the README.
+- Add a decision diagram for silent probe results and a table comparing
+  the checks performed by each mode.
+
+### Changed
+
+- Clarify the sudo cache requirement, unsupported root layouts, the first
+  reboot after installation and the effect of an incomplete probe.
+- Document write boundaries, kernel token precedence, wireless regulatory
+  settings and the ownership checks required before removing stray files.
+
 ## [7.312.0] - 2026-12-22
 
 ### Changed
