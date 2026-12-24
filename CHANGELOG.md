@@ -3,1674 +3,1105 @@
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-Versioning is MAJOR.MINOR.PATCH. The history before 7.308.0 is condensed, so
-not every release before it has an entry. A release that was not published by
-itself has the date and the link of the next one. Until 7.189.0 this script
-was part of the ry-install repository, and those releases link there.
+Versions are MAJOR.MINOR.PATCH. The history before 7.308.0 is condensed. A
+release that was not published on its own has the date and link of the next
+one. Until 7.189.0 this script was part of the ry-install repository, and
+those releases link there.
 
-## Unreleased
+## [Unreleased]
 
 ### Added
 
 - Link the [verification and drift guide](README.pdf) from the README.
-- Add a decision diagram for silent probe results and a table comparing
-  the checks performed by each mode.
+- Add a decision diagram for silent probe results and a table comparing the
+  checks performed by each mode.
 
 ### Changed
 
+- Shorten this changelog to one short entry for each notable change.
+- Give the README the same structure, terms and formatting as the READMEs of
+  ry-install and gtr9-postboot-log-analysis.
 - Clarify the sudo cache requirement, unsupported root layouts, the first
   reboot after installation and the effect of an incomplete probe.
 - Document write boundaries, kernel token precedence, wireless regulatory
   settings and the ownership checks required before removing stray files.
+- Keep commands in the running text of the guide on one line, so that they
+  copy in one piece.
+
+### Fixed
+
+- Correct in the guide which boot entries systemd-boot discards and how to
+  read the ownership check of unmanaged drop-ins.
 
 ## [7.312.0] - 2026-12-22
 
 ### Changed
 
-- logging: STRAY_SWEEP_OWNER_UNREAD gives the cause its WARN names as reason=;
-  it said only that the owners went unread
-- readme: Usage names two more states in which fish itself writes to stderr
-  under the silent --check: a start directory it cannot open, and one that is
-  gone
-- readme: Exit Codes names every coreutils program whose absence exits 3, and
-  says that a run under nohup outlives its terminal while sudo's cached
-  credential does not; it named only the programs probed one by one
-- readme: Checks says that --check takes no owed live-apply for drift, a
-  ruleset reload as well as a restart, unless it leaves an expected unit down
-  or no ruleset live; it named restarts alone
-- readme: the Boot configuration, System configuration, Packages, Syntax
-  validation, Checksum verification, Kernel cmdline, Wi-Fi state, Environment
-  state, and File permissions rows, the user-bus note, and the Read-only note
-  follow the other changes of this release
-- changelog: follows Keep a Changelog 1.1.0: each release has a dated section
-  of its own, with its changes grouped by type and a link to its diff; the
-  releases before 7.308.0 shared undated blocks
+- Document how `--check` treats a pending restart or reload, and when fish
+  itself writes to stderr.
 
 ### Fixed
 
-- configuration: under BLACKLIST_AMDXDNA=true, expect the corrected
-  60-ry-modules.conf comment ry-install 7.312.0 deploys, which says the XDNA
-  NPU needs the IOMMU, not that it probes -ENODEV (ret -19) without it; a copy
-  from an earlier ry-install reads MISMATCH until it is re-deployed
-- guard: under fish 3.0 to 3.5 a run prints one line that names the fish
-  version and exits 3, and --check exits 3 without a word, as the version
-  check comes before the first builtin option older fish lacks; under 3.0 to
-  3.3 both printed 17 or more lines of fish errors first, and 3.0 blamed a
-  missing id(1)
-- guard: a function or alias of the user's that is named like a builtin, from
-  config.fish or ~/.config/fish/functions, no longer runs in place of it; an
-  exit function that detaches tmux made --check return 0 on drift and on a
-  wrong CPU, and -h and -v go on into the whole --verify, and a path function
-  that prints PATH filled the stderr of --check with fish errors
-- signals: a Ctrl-C typed while a sudo probe runs ends the run, and what is
-  typed during a run stays for the shell, as sudo no longer gets the terminal
-  as its stdin; there its use_pty default handed each key to the command it
-  ran, so the Ctrl-C was lost, or only killed the probe, whose row then read
-  FAIL or sudo cache lapsed
-- signals: a run started with SIGHUP ignored, as under nohup, goes on after
-  its terminal closes, and so does the pacman read in progress; the run's
-  handler undid nohup, so it ended with 129 in the middle of a group
-- signals: a signal that lands as the JSONL footer is written waits for it,
-  and a Ctrl-C no longer kills the tee(1) that writes it under --check, so the
-  log ends in its footer; the log ended in the record before it, as after a
-  SIGKILL
-- preflight: the run moves from the directory it was started in to /; from one
-  its user cannot return to, such as root's /root through sudo -u, it exited 3
-  with find(1) lacks -maxdepth/-printf, though GNU find has both, and --check
-  gave no reason, and from one root may not enter, such as the user's own
-  sshfs or gocryptfs mount, --verify FAILed the boot entries as a read error
-  and skipped the stray sweep, as root's find fails when it cannot return
-  there
-- preflight: a missing coreutils program that a run uses unprobed, such as mv,
-  seq, or basename, exits 3 with one line that names it, and under --check
-  without a word; fish printed its own unknown-command errors, under --check
-  too, and without mv the run went on, unable to rename its log
-- preflight: a run whose new log directories another run's early exit removes
-  makes them again, up to 5 times; it exited 3 with Log tree directory mode is
-  (expected 700), Cannot create log directory, or Log tree parent is not
-  yours, or left an empty date directory
-- preflight: under fish 3 a HOME that holds a UTF-8-shaped byte sequence past
-  U+10FFFF gives way to the passwd home, and a passwd home that holds one
-  exits 3, as under fish 4; the run used it and printed its raw bytes
-- preflight: an ENV_VARS value with a byte that is not UTF-8, such as an
-  accented letter saved as ISO-8859-1, or with a Unicode noncharacter, such as
-  U+FFFE, exits 3, as does a private-use character fish cannot tell from such
-  a byte; --check exited 0 on it, though systemd 262's environment.d generator
-  aborts on such a file and sets none of its variables
-- preflight: the sudo gate passes once sudo -n runs a command, so a user with
-  a NOPASSWD rule beside the installer's %wheel password rule gets no prompt
-  and may run --verify without a TTY; it asked sudo -v first, which wants a
-  password unless every sudoers entry of the user is NOPASSWD, so that user
-  was prompted, or exited 3 without a TTY
-- check: systemd-resolved.service failed or stopped, and a live kernel option
-  that an unmanaged value of its key follows, are drift, as --verify FAILs
-  them; --check exited 0
-- check: under a HOME below /boot, a user file whose mode is not 0600 counts
-  as drift, as --verify FAILs it; the exemption for the vfat ESP took in every
-  path below /boot, so --check exited 0
-- verify: every row shows a control character or an invalid byte in a name or
-  value as ?, only a tab stays; a boot entry's name and paths, the
-  mkinitcpio.conf arrays, a preset's _config, a hook name, an fstab line, and
-  the iw-regdomain country reached the terminal raw. Under fish 3.6 to 4.1 in
-  a multibyte locale that is not UTF-8 only an ASCII control character is
-  replaced
-- verify: without systemctl, or without pacman while a stray file lies beside
-  a managed one, only the WARN rows print, and the stray sweep WARNs Package
-  ownership unread (pacman not found); fish printed an Unknown command trace
-  for each such call, about 1,000 lines without systemctl, and no row said the
-  ownership went unread
-- verify: a sudo cache that lapses inside the ESP layout, managed file,
-  mkinitcpio preset and hook, recovery-copy, stray, NetworkManager connection,
-  or fstab check is named there; the refused call was taken for its answer, so
-  presets and .ry.orig copies lost their rows, a kept original printed as
-  Stray:, a hook only root can see read NOT FOUND, and an XBOOTLDR layout with
-  no ESP read OK
-- verify: the static rows take a NUL byte as the file's own reader does, and a
-  comment runs on past a byte that is not UTF-8: bash and sdboot-manage drop
-  the NUL, systemd ends the line there but ignores an environment file that
-  holds one, and for the others it ends the value or the file; LINUX_OPTIONS=
-  read line missing with either byte, and other keys read MISSING though set,
-  or present though their reader never gets there
-- verify: the ESP that the findmnt fallback finds is named by its resolved
-  path, as bootctl prints it, so a /boot symlink to it reads OK; it FAILed as
-  a bad ESP layout, and the kernel and initrd as paths that leave $BOOT
-- verify: an sdboot-manage.conf bash cannot parse FAILs once with bash's own
-  error and skips the section's other rows, and in one it can parse a key
-  between two unclosed quotes reads MISSING, and a value before a semicolon
-  present; the file was read line by line, so keys read present that
-  sdboot-manage never gets
-- verify: a mkinitcpio.conf bash cannot parse, such as one with an unclosed
-  quote in HOOKS, FAILs once per section with bash's own error and skips that
-  section's other mkinitcpio rows; they read present, while mkinitcpio refuses
-  the whole file and builds no image
-- verify: the mkinitcpio.conf arrays read as mkinitcpio gets them from bash: a
-  list quoted inside its parentheses, a quote closed on a later line,
-  MODULES=+(amdgpu) as the only MODULES line, and a += line with a CR LF end,
-  a word behind its closing parenthesis, or no parentheses FAIL; they read
-  present, though mkinitcpio finds no such hook or module. A hook bash
-  expands, as from $(...), WARNs as unchecked, and a redirection behind an
-  array passes; both FAILed
-- verify: the FAIL for an empty HOOKS says mkinitcpio builds no image; it said
-  the initramfs would carry no hooks
-- verify: a mkinitcpio preset line is read word by word, as bash reads it, so
-  a _config value ends where bash ends it, as before a semicolon, and each
-  further assignment on the line counts; the rest of the line became part of
-  the name, so /etc/mkinitcpio.conf WARNed as another config
-- verify: a boot entry that systemd-boot drops, for no linux, uki, uki-url, or
-  efi line, as in a file a power cut left empty, or for more than one of them,
-  FAILs by name; it was counted as found and got no row, or two OK rows, so
-  --verify could pass
-- verify: a boot entry is read as systemd-boot reads it, up to its first NUL,
-  whatever bytes it holds, and without the quotes around a value, single ones
-  from systemd 260 on; an entry with a NUL got no kernel and initrd row, so a
-  missing initramfs went unreported, and a quoted value FAILed as a missing
-  parameter or missing images
-- verify: a managed kernel option that an unmanaged value of its key follows,
-  as from an sdboot-manage.conf.d drop-in, FAILs in the boot entry and
-  /proc/cmdline rows, which name that value, and so does a live rw before ro;
-  they read present and active, though the last value counts
-- verify: a linux entry whose last root=UUID= is not the mounted root's FAILs
-  by name, and the WARN for a root UUID findmnt cannot resolve says that this
-  goes unchecked too; only /etc/kernel/cmdline was compared, so --verify
-  passed an entry whose next boot stops in the initramfs
-- verify: an installed kernel that no linux entry starts FAILs by name, but
-  for linux-cachyos-eac and a kernel whose mkinitcpio preset builds a UKI,
-  which need none; a kernel lost to an upgrade cut short got no row once
-  sdboot-manage gen had dropped its entry
-- verify: the hint for missing or broken boot entries first brings back a lost
-  loader/entries directory with sudo mkdir -p and a lost loader.conf with
-  ry-install --install-file /boot/loader/loader.conf, and with no ESP found,
-  or on an ESP layout ry-install refuses, names the ESP mount alone; it was
-  sudo sdboot-manage gen, which refuses to run without that directory or file,
-  and clears no row on such a layout
-- verify: in a multibyte locale that is not UTF-8, such as ja_JP.EUC-JP, the
-  pacman and sdboot-manage gen commands printed to be typed carry
-  LC_ALL=C.UTF-8; typed there without it, they deleted the boot entries and
-  wrote none, as the grep -P in sdboot-manage, which pacman's kernel hooks
-  run, refuses such a locale
-- verify: the hint for a lost kernel image is the command ry-install's DO NOT
-  REBOOT steps name, which first removes what a pacman that died unpacking the
-  package left behind, or waits for a package manager still at work, and sudo
-  pacman -U with the package file for a kernel no repository has; it was sudo
-  pacman -Syu with the package alone, which pacman refuses in each of these
-  states
-- verify: mkinitcpio -P is hinted for a lost initrd only where a preset builds
-  it; a microcode image gets its package or its place in INITRD_ENTRIES, a
-  leftover fallback entry sudo sdboot-manage gen, which drops it, and a kernel
-  whose own initramfs no preset builds its package, once that preset is
-  removed. It was hinted for every missing initrd
-- verify: with an initramfs lost that a preset builds, every hint that has the
-  boot entries rebuilt runs mkinitcpio -P before sdboot-manage gen; named
-  alone, as for an entry without one of the kernel parameters or a removed
-  kernel's, gen deleted the entry of the kernel without an initramfs and wrote
-  none, so with one kernel no entry was left to boot
-- verify: the lost-initramfs hint runs mkinitcpio -P through env -C /; typed
-  in a directory root may not enter, such as the user's own sshfs or gocryptfs
-  mount, mkinitcpio built no image and exited 1
-- verify: the boot entry of a kernel just removed reads as stale, with the
-  sudo sdboot-manage gen hint, also while kernel-modules-hook keeps its module
-  tree until the reboot; the hint was to reinstall its package
-- verify: the hint for the boot entry of linux-cachyos-eac, the kernel for
-  Easy Anti-Cheat, is to make it again with sudo eac-setup, as CachyOS's guide
-  does, and with that kernel installed every other hint that has the entries
-  rebuilt names it too; it was sudo sdboot-manage gen, which deletes that
-  entry and writes none
-- verify: an unclosed quote in environment.d or cpupower-service.conf runs on
-  over the lines after it, so the keys it swallows read MISSING; only the key
-  with the quote did, while systemd sets none of them
-- verify: the rows of a udev rule udev ignores, as for ACTION= in place of
-  ACTION== or a misspelled key, read MISSING, and an INFO row gives udevadm
-  verify's message, on systemd 254 and later; they read present
-- verify: an nftables.conf that nft refuses to load on an empty ruleset, as at
-  boot, FAILs with nft's own error, and WARNs unverified when nft gives no
-  verdict: no answer within 5 s, a lapsed sudo cache, or a running kernel
-  whose modules an upgrade removed; its rows read present, and nothing said
-  that the next boot would load no ruleset
-- verify: a FIFO at /etc/pacman.conf, or at a file it includes, no longer
-  hangs --verify; each pacman and pacman-conf read gives up after 30 s, one
-  stall fails the later ones at once, and the package and stray-owner rows
-  WARN with that reason
-- verify: a missing vulkan-radeon or lib32-vulkan-radeon hints a re-run of
-  ry-install, which also replaces a build that conflicts with it; it hinted
-  sudo pacman -Syu with the package, which pacman refuses on a mesa-git host
-- verify: a ~/ry-install/backups directory another user owns, or another
-  user's link there, WARNs with the owner, and no copy in it counts; its row
-  read OK, though ry-install refuses that directory
-- verify: the row for missing recovery copies names ~/ry-install/backups and,
-  as one more reason, a release before 7.174.0, which kept the copies beside
-  the files; on a host last deployed by one, none of its three reasons held
-- verify: a .ry.orig beside a managed file is called the first copy kept,
-  which can be ry-install's own content, and the .ry.absent row points to
-  Uninstall step 3 in ry-install's README; the first was called the original,
-  and the second said the uninstall removes the file, though step 5 stops
-  without loader.conf or mkinitcpio.conf
-- verify: under EPP_PREFERENCE=default the EPP row passes on one value across
-  every policy and prints it, as the kernel reads back the level it chose,
-  never default; it FAILed every policy of a correct install
-- verify: the module-parameter rows take the enabled and disabled spellings a
-  bool parameter accepts since kernel 6.16, compare a bool amdgpu parameter,
-  such as amdgpu.no_system_mem_limit=1, with the Y or N it reads back, and
-  expect 1 for processor.max_cstate=0, which the kernel raises to 1; each
-  FAILed on a correct install
-- verify: the amdgpu.* and sysctl rows read a value only root can read as root
-  and compare it, as the other module rows do; amdgpu.gttsize and
-  vm.mmap_rnd_bits WARNed unreadable on every run
-- verify: the nftables.service rows and the IPv4 ping WARN name a command that
-  loads the ruleset, with unmask for a mask, enable for a unit that is not
-  enabled, running or not, and systemctl status first for a failed one; they
-  named sudo systemctl restart, which systemd refuses for a masked unit, as
-  the resolved live WARN did, and which leaves a disabled one disabled, or
-  enable --now, which leaves an active one as it is
-- verify: the row of a unit that is not running names a disabled or masked
-  state too, and that of an active one says of a --runtime mask that it lasts
-  until the next boot, and names sudo systemctl unmask --runtime; the first
-  read inactive alone, and the second that the unit will not persist across
-  boots, though that boot clears the mask and starts an enabled unit
-- verify: an inet filter table made dormant, which filters nothing, FAILs the
-  nftables.service row, and is drift under --check; both read it as a live
-  default-deny ruleset, as the probe listed only the input chain, which does
-  not show the flag
-- verify: the live IPv4 ping check leaves out quoted text; a rule that drops
-  ping read OK when its comment or log prefix held the word accept
-- verify: the effective wifi.backend row judges every device section of
-  NetworkManager --print-config in the order NetworkManager looks the key up,
-  so another value in a named one, such as [device-iwd], FAILs, or WARNs where
-  its match-device limits it, and so does an empty value, with which
-  NetworkManager drives no Wi-Fi device; it read the first line alone, so iwd
-  from a named section read OK wpa_supplicant
-- verify: NetworkManager --print-config gives up after 5 s, and the effective
-  wifi.backend row FAILs; a FIFO only root can see among its files hung the
-  run for good
-- verify: a file in NetworkManager's conf.d directories that is not a regular
-  one no longer FAILs the effective wifi.backend row when one of the same name
-  in /etc, or in /run, shadows it, as NetworkManager never opens it; the
-  backend itself went unchecked
-- verify: an nmcli device listing that fails or gives no answer WARNs device
-  and P2P unverified, and the P2P device's state comes from that listing; when
-  NetworkManager stopped or hung after the radio query, the Wi-Fi device row
-  was missing and the P2P row read not listed by NetworkManager
-- verify: the user-units rows take plasma-powerdevil.service's state from one
-  systemctl --user show, and a systemctl --user --failed that gives no list
-  WARNs other failed units unverified; when the user manager stopped answering
-  after the first query, a failed powerdevil read OK not failed, and other
-  failed units got no row
-- verify: with XDG_RUNTIME_DIR unset or another user's, as after su - user,
-  the user-unit, ENV_VARS, and Bluetooth-role checks find the user's bus in
-  /run/user/UID; each WARNed no active user bus, and advised a login or a
-  lingering session that was there already
-- verify: a SYSCTL_VALUES entry is compared as the kernel prints it: hex and
-  octal in decimal, a port or CPU list sorted with its runs joined, a hex CPU
-  mask or Fast Open key with its leading zeros, a set of names, such as
-  net.ipv4.tcp_allowed_congestion_control, in the kernel's order, and a
-  vector, such as kernel.printk, by the numbers given; each FAILed though it
-  was applied, as did an integer module parameter given in hex or octal
-- verify: a SYSCTL_VALUES key that reads back empty, as a reserved port list
-  does after a refused write, FAILs; it WARNed unreadable
-- verify: both fstab checks say that no complete ext4 entry, one with type
-  ext4 and an options field, is in /etc/fstab; a mounted ext4 file system
-  listed there with type auto or without options read absent from it
-- verify: the regulatory-domain row judges a self-managed card, as the MT7925
-  is from kernel 7.3 on, by its own country in iw reg get, names card and
-  country in the WARN, and hints a reboot where iw reg set has already run;
-  any country line that matched passed, so a card on 00, channels 1 to 11
-  only, read active under a matching global domain
-- verify: the Bluetooth roles check WARNs on PulseAudio's hands-free profiles,
-  handsfree_head_unit and handsfree_audio_gateway, too, and for a card
-  PulseAudio runs says that bluez5.roles is a WirePlumber setting; a headset
-  on hands-free read no HFP/HSP profile offered, and one on headset_head_unit
-  named a WirePlumber restart, which does nothing there
-- verify: a symlink to a keyfile in system-connections counts as a connection
-  file, and its target's mode and owner are checked, as NetworkManager reads
-  them; it was skipped, so a link alone read no connection files, and one to a
-  file every user can read passed
-- verify: a NetworkManager keyfile of root's that gives group and others no
-  access passes whatever its owner bits and its group, as NetworkManager takes
-  it; one at 0400, or at 0600 with a group other than root, FAILed
-- verify: the mode row of a user file names the owner and group a correct file
-  has, the user's own group or that of a setgid parent directory; a file sudo
-  had left to root read expected: 600 user:root
-- logging: the log directory, the log name, and every JSONL ts keep Gregorian
-  dates in every locale; under th_TH, fa_IR, or am_ET, date(1) from coreutils
-  9.8 and later printed that country's calendar, such as logs/2569-12-22 or a
-  ts of 1405-10-01
-- logging: a JSONL record a full disk cuts short is dropped, so every line is
-  one JSON object; the cut line stayed, and the footer landed on it once there
-  was room again, so no reader saw the exit code
-- logging: under fish 3.6 to 4.1 in a multibyte locale that is not UTF-8, such
-  as ja_JP.EUC-JP or zh_CN.GB18030, every JSONL line is UTF-8, as under fish
-  4.2 and later; a line with a dash or an arrow, for example, was not, so no
-  JSON parser read it
-- logging: without install(1) the JSONL log is still 0600, and fish prints no
-  Unknown command trace, not even under --check; fish took the missing command
-  for no failure, so the touch fallback was skipped and the log was 0644
-- consistency: the CPUPOWER_GOVERNOR comment puts the CPPC floor under
-  powersave at the lowest nonlinear level, where amd-pstate sets it from
-  kernel 6.13 on, and the control-character check's comment says a ry-verify
-  row label would show one as ?; they put the floor at the minimum and said a
-  label prints it raw
-- readme: Requirements says --verify prompts when sudo needs a password and
-  none is cached; it said whenever no credential is cached
-- readme: Embedded Values says that adding or dropping a managed file also
-  takes _RY_MANAGED_FILE_COUNT in both scripts, which is checked first, a new
-  file's generator, and the removal of a dropped file's checks; it named only
-  the array's pin, with which the run still exited 3
-- readme: the BIOS section calls the 85 W limits the profile's own choice and
-  says gtr9pro-bios-reference, which lists each setting's options and codes,
-  advises Auto for all of them but TjMax; it called that reference the
-  per-setting walkthrough
-- changelog: the 7.311.0 fish_read_limit bullet says the guard prints no fish
-  error on a file run; it said a file run prints none, though fish's own
-  startup files can print one under such a limit
-- changelog: GitHub shows the 7.310.0 bullet on a mkinitcpio.conf line ending
-  in a backslash as written; its second backslash ended a line, which GitHub
-  takes for a line break, and was dropped
-- changelog: the history calls only VERIFY_ESP_LAYOUT_FAIL a new key of
-  7.260.0; it named VERIFY_STATIC_READ_FAIL as one too, which 7.190.0 already
-  logged
-- changelog: the history says that 7.252.0 checks only the .ry.bak names of
-  the boot files and fstab, and that an empty copy there still FAILs; it said
-  that an empty one WARNed from then on
-- changelog: the history says that 7.234.0 refuses a symlinked file under
-  /boot; it said that a /boot symlink is refused, though one to the ESP is
-  accepted
-- changelog: the history dates the governor's return to performance to
-  7.209.0, and the refusal of -hV and the daemon-reload hint for unset
-  ENV_VARS to 7.210.0; it dated all three to 7.211.0
-- changelog: the history dates the exact integer compare of module parameters
-  to 7.196.0, the read-back of every token to 7.197.1, and the wider check for
-  parser rejections to 7.223.0; it dated them to 7.197.0, 7.198.0, and 7.224.0
-- changelog: the history files the SHA-256 checksum of the installed against
-  the generated bytes under 7.99.1; it dated it to 7.100.0 - 7.107.3
-- changelog: the history dates governor and EPP performance and GPU DPM level
-  high to 7.128.0; it dated them to 7.130.0 - 7.131.1
+- Read boot entries as systemd-boot does and report `FAIL` for one it drops,
+  such as an empty one; the installer then exits `4`.
+- Report `FAIL` for an installed kernel without a boot entry, except a UKI and
+  `linux-cachyos-eac`.
+- Report `FAIL` for a boot entry whose `root=UUID=` does not match the mounted
+  root.
+- Report `FAIL` for a kernel parameter that a later value overrides, as from
+  an `sdboot-manage.conf.d` drop-in.
+- Report `FAIL` for an `nftables.conf` that `nft` would refuse to load at
+  boot.
+- Read configuration as bash, systemd and udev do; report `FAIL` for settings
+  they ignore.
+- Make `--check` exit `10` when `systemd-resolved.service` is down or a kernel
+  parameter is overridden.
+- Refuse `ENV_VARS` values with invalid UTF-8, noncharacters or some
+  private-use characters and, on fish 3, invalid home paths (exit `3`).
+- Correct a comment in `60-ry-modules.conf`; with `BLACKLIST_AMDXDNA=true` the
+  file reads `MISMATCH` until redeployed.
+- Ignore your functions and aliases named like a fish builtin; a custom `exit`
+  could let a refused run go on and end with exit `0`.
+- Ignore comments and log prefixes when checking that the firewall accepts
+  ping.
+- Cover a half-installed kernel, a lost `loader.conf` and a lost
+  `/boot/loader/entries` in the recovery hints.
+- Print boot repair commands that also work from any directory and in locales
+  such as `ja_JP.EUC-JP`.
+- Fit the boot repair hints to what is lost, so that `sdboot-manage gen` does
+  not delete the last boot entry.
+- End the run on a Ctrl-C typed during a sudo check, and let a `nohup` run
+  outlive its terminal.
+- Name a missing coreutils program (exit `3`), an unsupported fish version or
+  a missing `systemctl` without fish errors.
+- Accept a `NOPASSWD` sudo rule beside a password rule, without a prompt or a
+  terminal.
+- Stop false errors from an inaccessible start directory, another run that is
+  ending or a `/boot` symlink to the ESP.
+- Find your session bus without a usable `XDG_RUNTIME_DIR`, as after `su -
+  user`.
+- Stop `--verify` from hanging on a FIFO, and report when NetworkManager or
+  the user's systemd does not answer.
+- Name a lapsed sudo credential in more checks, instead of showing false rows
+  or none.
+- Accept module parameters, `SYSCTL_VALUES` and `EPP_PREFERENCE=default` as
+  the kernel reports them.
+- Check `amdgpu` parameters and sysctls that only root can read, and report
+  `FAIL` for a sysctl that reads empty.
+- Judge `wifi.backend` as NetworkManager does, including named sections such
+  as `[device-iwd]`.
+- Judge connection files as NetworkManager does, symlinks and stricter modes
+  included.
+- Judge a self-managed Wi-Fi card, such as the MT7925 from kernel 7.3 on, by
+  its own regulatory domain.
+- Report `WARN` for PulseAudio's hands-free profiles too.
+- Say what a masked or disabled unit does at the next boot, and suggest a
+  command that works for it.
+- Suggest `sudo eac-setup` for the `linux-cachyos-eac` boot entry and the
+  installer for a missing Vulkan driver.
+- Report `WARN` for a `~/ry-install/backups` directory that another user owns
+  or has linked there.
+- Say that a `.ry.orig` can hold the installer's own content, and point to the
+  uninstall steps.
+- Show control characters and invalid bytes in names and values as `?`.
+- Hold user files in a home directory below `/boot` to mode `0600` too, except
+  on a VFAT ESP.
+- Keep JSONL logs valid after a signal, on a full disk and in every locale,
+  with Gregorian dates.
+- Keep the JSONL log at mode `0600` when `install` is missing.
+- Document how to add or drop a managed file, and that the 85 W BIOS limits
+  are the profile's own choice.
 
 ### Security
 
-- preflight: a logs or dated log directory in ~/ry-install that another user
-  owns, or another user's link there, exits 3, silent under --check, as
-  ~/ry-install itself does, and the refusal reads Log tree is not yours for
-  each of the three; chmod 700 and the log followed such a link, and the
-  refusal read Log tree parent is not yours
+- Treat a dormant `inet filter` table as no firewall; the installer reloads
+  it, and the verifier reports `FAIL` or drift.
+- Refuse log directories in `~/ry-install` that another user owns or has
+  linked there (exit `3`).
 
 ## [7.311.0] - 2026-12-16
 
-### Added
-
-- logging: new STRAY_SWEEP_OWNER_UNREAD key
-
 ### Changed
 
-- configuration: expect the corrected nftables.conf ICMPv6 comment ry-install
-  7.311.0 deploys, which names inbound ping and calls the accepted types a
-  desktop host's subset of RFC 4890 4.4.1, not its host minimum; a copy from
-  an earlier ry-install reads MISMATCH until it is re-deployed
-- preflight: a missing timeout(1), or one without --foreground or
-  --kill-after, exits 3, as in ry-install, since the user-manager, pactl, and
-  nmcli probes now run under it; ry-verify did not need it
-- consistency: the JSONL writer's description and footer comment name
-  ry-verify --check as the mode that tees, worded as ry-install's; they said
-  check mode
-- readme: Exit Codes 3 lists the tools whose absence exits 3, timeout with
-  --foreground and --kill-after among them, and, under --check, an unreadable
-  CPU model and a root for which findmnt reads no well-formed UUID, and
-  Requirements says --verify WARNs and skips its pacman and systemctl checks
-  without those two; the row named a missing dependency and, under --check,
-  only a CPU that does not match
-- readme: the Checksum and Service state rows, the user-bus note, and the
-  Read-only note follow the other changes of this release
-
-### Removed
-
-- logging: the PARENT_DIR_VFAT_SKIPPED key is gone with the vfat skip it
-  logged
+- Require `timeout` with `--foreground` and `--kill-after`; without it the
+  verifier exits `3`.
+- Correct the ICMPv6 comment in `nftables.conf`; the verifier reports
+  `MISMATCH` until the file is redeployed.
+- Document that `amd_pstate=passive` or `guided` needs `amd-pstate` as the
+  verifier's `EXPECTED_SCALING_DRIVER`.
 
 ### Fixed
 
-- guard: a top-level eval of the script from another fish file exits 1 at the
-  guard, as a sourced run does; it named the caller's file with an empty stack
-  trace, so the run went on with the caller's argv, and its exit ended the
-  caller
-- guard: under an inherited or universal fish_read_limit shorter than the
-  script's path, a script read from a FIFO exits 1 and the guard prints no
-  fish error on a file run; the guard's command substitutions failed, so the
-  FIFO run went on and the file run printed Too much data emitted by command
-  substitution at line 5
-- guard: SYSTEMD_COLORS is pinned to 0, so an inherited or universal
-  SYSTEMD_COLORS=1 no longer colors systemctl output in a pipe; the systemd
-  version went unparsed, so a single-quoted loader.conf value read MISSING on
-  systemd 260 and later, and the orphaned-mask scan missed each masked unit
-  whose row systemctl underlined, the last of each unit type but the final one
-- cli: --help and the README call --check the drift probe of the managed
-  files, the live /proc/cmdline, and units, and say fstab options, packages,
-  and boot entries are --verify only; they called it the idempotency probe,
-  though ry-install's next run also rewrites the fstab and installs a missing
-  PKGS_ADD or Vulkan package
-- cli: --verify and --check run their checks with stdout on /dev/null, so
-  sudo's pam_systemd writes no OSC 3008 session markers to the terminal; it
-  wrote a start and an end marker for each sudo probe
-- preflight: a HOME that ends in a space keeps it, as only trailing slashes
-  are trimmed; the space was trimmed too, so the log tree and the user-config
-  checks moved to a sibling directory, or the run exited 3
-- preflight: the Dual-stack WARN says the shipped ruleset accepts only the
-  ICMPv6 base set over IPv6, and that it repeats while KERNEL_PARAMS lacks
-  ipv6.disable=1; it said the ruleset did, so once a service rule was added as
-  it advised, every --verify repeated a claim no longer true
-- preflight: an ASCII control character in a SYSCTL_VALUES or ENV_VARS entry
-  exits 3, its refusal printing the entry through string escape, a C1 control
-  or an invalid byte it leaves raw as ?, as the GEN_FAIL row now prints each
-  malformed entry it lists; that row and the sysctl and environment.d rows
-  printed it raw
-- preflight: an ENV_VARS entry whose value is empty or holds a quote, a
-  backslash, a $, or a leading or trailing blank exits 3; such a value, which
-  environment.d drops or rewrites, was compared as written, so a correct
-  install could FAIL or WARN
-- preflight: uncached sudo with stdin or stderr not a TTY prints and logs
-  sudo's own reason after the pre-cache hint, such as a user not in sudoers;
-  only the hint showed, which pre-caching cannot fix for that user
-- verify: --verify WARNs on a root on `/dev/mapper/<name>`, `/dev/dm-*`, or
-  `/dev/md*` when realpath is absent or cannot resolve it, judged by the
-  source findmnt names, and on a `/dev/mapper/<name>` node that is not a
-  symlink, as ry-install refuses each; it gave no WARN
-- verify: the root-layout WARN says the boot configuration rows compare
-  against a cmdline or HOOKS ry-install does not support on that root, and
-  names the resolved node in parentheses only where it differs from the
-  source; it said a cmdline and HOOKS the root cannot boot with, untrue of a
-  btrfs subvolume under systemd-boot-manager 25, and a root on /dev/md127 read
-  Root is on /dev/md127 (/dev/md127)
-- verify: the ESP-layout FAIL's hint reads Mount the ESP at /boot, or link
-  /boot to it, as a /boot symlink to the ESP's mount point passes; it named
-  the mount alone
-- verify: the ESP and $BOOT come from bootctl run without an exported
-  SYSTEMD_ESP_PATH, SYSTEMD_XBOOTLDR_PATH, SYSTEMD_RELAX_ESP_CHECKS, or
-  SYSTEMD_RELAX_XBOOTLDR_CHECKS, as sudo and sdboot-manage's pacman hooks run
-  it; the caller's variables chose them, so a plain directory, or an ext4
-  /boot under a relaxed check, read as the ESP with no fallback WARN
-- verify: a mkinitcpio.conf array that bash reads otherwise, on a line ending
-  in CR LF or with a word after its closing parenthesis, FAILs once per
-  section and skips that section's other mkinitcpio rows; the CR was dropped
-  and the word ignored, so the MODULES, BINARIES, FILES, HOOKS, and
-  COMPRESSION rows read present while mkinitcpio looked for hook '(base', or
-  found no hooks
-- verify: the missing-tokens hint leads with where systemd-boot-manager 23 and
-  later take the entries' options, /etc/kernel/cmdline and then LINUX_OPTIONS,
-  and says ry-install --install-file rebuilds the entries itself; it led with
-  LINUX_OPTIONS alone, the rule before 22
-- verify: a boot entry whose kernel no /usr/lib/modules/*/pkgbase names, as a
-  removed kernel leaves it, hints sudo sdboot-manage gen, which drops it; it
-  hinted reinstalling the removed kernel's package
-- verify: a SYSCTL_VALUES key with sysctl.d's - prefix is checked without it,
-  as sysctl.d applies it; the static row read MISSING and the runtime row an
-  absent knob
-- verify: the unmanaged 60-ry- drop-in WARN names each file by its
-  /etc/modprobe.d path and says to confirm each with `pacman -Qo <path>`; it
-  named bare file names, which pacman -Qo resolves against the current
-  directory, so the check it suggested reported a package-owned drop-in as
-  unowned
-- verify: a pacman -Qq or pacman-conf read that fails while the sudo cache has
-  lapsed WARNs sudo cache lapsed, and the pacman -Qq WARN names an invalid
-  pacman.conf too; they read unreadable or pacman-conf failed
-- verify: a symlink at a .ry.bak or .ry.orig name in ~/ry-install/backups
-  WARNs as no copy, since restoring from it follows the link; one to the live
-  file read as a present copy, one to an empty file listed that file as empty
-  before ry-install, and a dangling one or one to a directory was skipped
-- verify: a stray sweep whose pacman -Qo cannot read pacman.conf or an
-  Include= file only root reads asks through root's pacman-conf DBPath, as the
-  package rows do, and WARNs Package ownership unread, naming the cause, when
-  no owner read succeeds; every candidate read Stray:, package files included,
-  and no row said ownership went unread
-- verify: the stray sweep skips a link to a directory, such as a linked
-  sdboot-manage.conf.d, as it skips the directory itself; it read Stray:
-- verify: the names in the mode and owner, drop-in, unmanaged 60-ry-,
-  WirePlumber, stray-file, NetworkManager conf, Bluetooth card, and
-  parent-directory link rows show fish 3's code point past U+10FFFF as ?, as a
-  C1 control; under fish 3.6 and 3.7 a UTF-8-shaped sequence past U+10FFFF in
-  such a name reached stderr raw
-- verify: an EXPECTED_SERVICES unit that is active, or nftables.service with
-  its ruleset live, but not enabled FAILs, as --check counts it as drift; it
-  WARNed that it would not persist across boots, and --verify exited 0
-- verify: a masked nftables.service with no live policy-drop chain, or whose
-  live chain lacks the IPv4 ping accept, names sudo systemctl unmask, then
-  enable --now, as ry-install does; it named sudo systemctl restart, which
-  systemd refuses for a masked unit
-- verify: with no /etc/systemd/resolved.conf.d, the runtime resolved check
-  logs RESOLVED_RUNTIME_SKIP; under a lapsed sudo cache it WARNed sudo cache
-  lapsed, cannot verify
-- verify: the logind live WARN names sudo systemctl kill -s HUP systemd-logind
-  for a new 99-cachyos-logind.conf, as ry-install does, and the OK row names
-  the keys `Handle*Key*`; it said to reboot, and `Handle*Key` missed the four
-  LongPress keys
-- verify: each systemctl --user, pactl, and nmcli call gives up after 5 s, as
-  the live logind and resolved reads give up after 3 s, and an nmcli Wi-Fi
-  radio read that gives no answer WARNs radio, device, and P2P unverified; a
-  hung user manager stalled --verify 90 s per systemctl --user call, a hung
-  PulseAudio server 30 s, and a hung NetworkManager 25 s per nmcli call, after
-  which the Wi-Fi state read INFO
-- verify: a user manager without plasma-powerdevil.service still WARNs other
-  failed user units; the user units row returned before counting them
-- verify: a FIFO at /etc/NetworkManager/nm-system-settings.conf, or at a
-  NetworkManager conf.d name that starts with a dot, no longer hangs --verify;
-  NetworkManager --print-config opens both, and the non-regular-file check
-  skipped them
-- verify: a FIFO or directory at /etc/fstab reads not a regular file in both
-  fstab checks; awk waited on a FIFO for a writer, and a directory read No
-  ext4 entries
-- verify: the Bluetooth roles check WARNs the HFP/HSP state unverified when
-  systemctl --user is-active reaches no user manager or gets no answer, as the
-  user-unit row does; it read no PulseAudio server running (INFO)
-- verify: the Bluetooth roles check keeps PULSE_COOKIE=/dev/zero unless
-  PULSE_COOKIE is exported, and names the per-user socket unless PULSE_SERVER
-  is exported; one set without -x, which pactl never sees, dropped the
-  matching guard, and a PULSE_COOKIE set that way let libpulse create a
-  missing ~/.config/pulse/cookie
-- verify: /boot/loader on a vfat ESP gets the parent-directory check, graded
-  by the owner and mode the mount's uid=, gid=, and umask= give it, a FAIL
-  there names the fstab fix, and the installed-files note for loader.conf,
-  which stays unchecked there, says FAT takes its owner and mode from the
-  mount options and points to that check; the directory was skipped as not
-  verifiable, so an ESP mounted umask=0000 passed
-- verify: the parent-directory mode test reads a mode with a trailing newline
-  as writable, as its fail-closed guard intends; the guard's $ matched before
-  that newline, so it read not writable (no caller passes one)
-- cleanup: the child reaper gives children 0.5 s after SIGTERM before SIGKILL;
-  a pacman db.lck, which only another or a crashed pacman leaves during a run,
-  stretched that to 10 s
-- logging: ROOT_LAYOUT_UNSUPPORTED's dev= falls back to the source findmnt
-  names when realpath does not resolve it, so a ZFS root logs its dataset
-  there; dev= was empty
-- consistency: the RUNTIME INIT section header and _init_runtime's description
-  name the root-layout warn, as ry-install's do, and the ESP-layout check's
-  description names /boot linked to the ESP, as its hint does; they left out
-  the warn and the link
-- consistency: the pre-dispatch exit helpers' descriptions say a bail before
-  the JSONL header removes the empty log and dirs, and one after it appends a
-  bail footer; they promised the removal on every path
-- consistency: the _RY_DPM_LEVELS comment says amdgpu's write parser also
-  takes profile_exit, which only leaves a `profile_*` level and is left out;
-  it called the list the accepted set
-- readme: Quick Start says startup warnings, such as the root-layout WARN,
-  print before the static section and count only in the Combined line, and
-  that the Log file line, or the failed-log-write WARN, closes the run; the
-  Boot configuration row listed the root-layout WARN, and the run was said to
-  close with the Combined line
-- readme: Requirements and the Boot configuration row name a /boot symlink to
-  the ESP's mount point as accepted; they named only the ESP mounted at /boot
-- readme: Usage says fish itself warns on stderr only when it cannot create
-  its config, data, or cache directory under HOME, or save its universal
-  variables there, and creates a missing HOME it can create without a word; it
-  said fish warns when HOME names a missing or unwritable directory
-- readme: Exit Codes says any --verify FAIL or GEN_FAIL row exits 1; it said a
-  --verify mismatch
-- readme: Exit Codes 128+N says only HUP, INT, ABRT, and TERM clean up, once
-  the running command ends, so a kill of ry-verify alone waits for it, and
-  that any other fatal signal, such as KILL or USR1, ends the run without
-  cleanup; it read as cleanup after any signal
-- readme: Verify-Only Keys says EXPECTED_SCALING_DRIVER holds under
-  amd_pstate=active and must read amd-pstate under passive or guided; it named
-  no mode, so such a KERNEL_PARAMS change FAILed the scaling_driver row on
-  every policy
-- readme: BIOS says the per-setting walkthrough lives in
-  gtr9pro-bios-reference, which ry-install's BIOS section links; it placed the
-  walkthrough in that section
-- readme: Troubleshooting says to pacman -Qo each /etc/modprobe.d path the
-  unmanaged 60-ry- warning names, and that package files print as Stray: too
-  after a Package ownership unread warning, so clear its cause and re-run
-  before removing any; it said to pacman -Qo the bare names the warning gave,
-  and that package files print as Package file:
-- changelog: 7.310.0 says a script path that is no regular file is refused,
-  while fish's plain psub runs, and that the boot configuration rows compare
-  against a cmdline or HOOKS ry-install does not support on a refused root; it
-  said any process substitution was refused, and that such a root could not
-  boot with them
-- changelog: 7.310.0 gives the real reason a CR LF sdboot-manage.conf key
-  reads MISSING, says a preset file with no one-line PRESETS=(...) or
-  PRESETS+=(...) reports every _config and a keyfile whose name starts with a
-  dot is skipped too, names the managed-path FIFO fix where it cited an
-  internal key, moves the SUDO_CACHE_NONINTERACTIVE wording to a consistency:
-  bullet, and names the Boot configuration row among its readme changes
-- changelog: the history adds that an empty .ry.bak was a FAIL by 7.309.0, and
-  files kernel.nmi_watchdog=0 under sysctl and 7.158.0's fsck.mode=force ->
-  auto under kernel; they sat under kernel and boot
+- Ignore exported ESP overrides such as `SYSTEMD_ESP_PATH`, which let a wrong
+  directory pass as the ESP.
+- Report `FAIL` for a `mkinitcpio.conf` array that a CR LF line end or text
+  after its `)` breaks.
+- Report `FAIL`, not `WARN`, for an expected unit that is active but not
+  enabled; `--verify` then exits `1`.
+- Report `FAIL` when a VFAT ESP's mount options, such as `umask=0000`, let
+  others write to `/boot/loader`.
+- Report `WARN` for a device-mapper or md RAID root also when `realpath` is
+  missing or fails, or its `/dev/mapper` node is no symlink.
+- Exit `3` on `ENV_VARS` values that are empty or hold quotes, backslashes,
+  `$` or blanks at either end; also on control characters there or in
+  `SYSCTL_VALUES`.
+- Exit `1` when another fish file runs the script through `eval`, or a FIFO
+  feeds it under a very low `fish_read_limit`.
+- Stop an inherited `SYSTEMD_COLORS=1` or a trailing space in `HOME` from
+  breaking a run.
+- Wait at most 5 s for a user manager, PulseAudio or NetworkManager that does
+  not answer, then report `WARN`.
+- Stop `--verify` from hanging on a FIFO at `/etc/fstab` or among the
+  NetworkManager files.
+- Stop listing linked directories as strays, or package files when only root
+  can read `pacman.conf`.
+- Treat a symlink in `~/ry-install/backups` as no copy, with a `WARN`.
+- Report failed user units also on a host without PowerDevil.
+- Accept the `-` prefix of `sysctl.d` in `SYSCTL_VALUES` keys instead of
+  reporting them as `MISSING`.
+- Give the real cause when package or systemd-resolved checks are skipped or
+  the owners of stray files stay unknown.
+- Correct the hints for missing boot tokens, removed kernels, unmanaged
+  drop-ins, a masked `nftables.service` and logind keys.
+- Print sudo's own reason, such as a user missing from sudoers, when no
+  terminal can take a password.
+- Stop waiting up to 10 s for child processes at exit while a pacman lock
+  exists.
+- Keep sudo's session markers (OSC 3008) from reaching the terminal.
+- Say in messages and the README that `/boot` may be a symlink to the ESP's
+  mount point.
+- Explain after which signals a run cleans up, and that a `kill` waits for the
+  running command.
+- Clarify what leads to exit `1` or `3` and that `--check` skips fstab
+  options, packages and boot entries.
 
 ### Security
 
-- guard: every sudo call runs sudo(8), never a sudo function or alias from
-  config.fish or ~/.config/fish/functions, and seq and isatty no longer
-  resolve to a user's function either; such a sudo wrapper received every root
-  read, so one that printed made every system file read MISMATCH, or drift
-  under --check
-- preflight: a ~/ry-install another user owns, or one that is a link another
-  user owns, exits 3 with Log tree parent is not yours before the log tree is
-  made, silent under --check; only its mode was checked, so mkdir and chmod
-  followed a logs link planted in it and wrote outside ~/ry-install/logs
+- Ignore functions and aliases named `sudo`, `seq` or `isatty` in the user's
+  fish configuration.
+- Exit `3` when `~/ry-install` belongs to another user or is a link that
+  another user owns.
 
 ## [7.310.0] - 2026-12-09
 
 ### Added
 
-- verify: --verify WARNs first when the root is a btrfs subvolume, ZFS,
-  device-mapper, or md RAID, which ry-install refuses to deploy on, so the
-  boot configuration rows compare against a cmdline or HOOKS ry-install does
-  not support on that root; --check stays silent
+- Report `WARN` on a Btrfs subvolume, ZFS, device-mapper or md RAID root,
+  which the installer refuses.
 
 ### Changed
 
-- verify: the missing-tokens hint names where systemd-boot-manager 22, and 23
-  and later, take the entries' options from
-- configuration: expect the corrected 99-ry-perf.rules NVMe and nftables.conf
-  ICMPv6 comments ry-install 7.310.0 deploys; a copy from an earlier
-  ry-install reads MISMATCH until it is re-deployed
-- cli: --help and the README say a sourced or piped run exits 1, refused
-  before any option is read
-- consistency: the SUDO_CACHE_NONINTERACTIVE line reads refusing to, as
-  7.273.0 - 7.275.0 has every refusal read
-- readme: Exit Codes lists the 128+N signal exits that --help names and the
-  sourced or piped exit 1, and Usage says fish itself first warns on stderr
-  when HOME names a missing or unwritable directory; the Boot configuration,
-  Checksum, and Environment state rows and the user-bus note follow the other
-  changes of this release
+- Correct comments in `99-ry-perf.rules` and `nftables.conf`; the verifier
+  reports `MISMATCH` until both are redeployed.
 
 ### Fixed
 
-- preflight: NM_WIFI_BACKEND, NM_LOG_LEVEL, NM_DISPATCHER_LOGLEVELMAX, and
-  EXPECTED_SCALING_DRIVER must be one bare word, and LOGIND_IGNORE_KEYS
-  entries letters only, or the run exits 3; a newline in one passed, and in a
-  drop-in key it added lines that read as expected
-- preflight: a refused embedded value prints through string escape, on stderr
-  and in the JSONL line, so a newline reads \n; it read as a space
-- preflight: a password prompt that fails after a verifypw let sudo -v pass
-  unasked logs and prints sudo's own reason, such as 3 incorrect password
-  attempts; it named timestamp_timeout=0 or verifypw
-- preflight: a dated log directory at mode 700 that the user cannot write,
-  owned by another user or on a read-only mount, exits 3 with Cannot write to
-  log directory; it failed the mv -T probe, which blamed mktemp and inode or
-  space limits
-- guard: a sourced or piped run is refused whatever language fish 4.3+'s
-  status language set picks, and a script path that is no regular file, such
-  as bash's fish <(cat ry-verify.fish) or a psub -F FIFO, is refused as piped,
-  while fish's plain psub hands fish a regular file, which runs; status
-  language set outranks LC_ALL=C, so a sourced run went on in the calling
-  shell and left its cleanup armed to end that shell at its next SIGINT, and
-  bash's <(...) and psub -F ran in any language
-- guard: a sourced or piped run exits 1 at the guard, where it returned: in an
-  interactive eval a top-level return only set $status, so the refusal printed
-  and the script ran on, and fish 3.0 to 3.3 could not parse the file
-  (exit 127)
-- verify: an empty .ry.orig, the whole copy of a boot file that was empty
-  before ry-install first rewrote it, and an empty .ry.bak beside it list the
-  file as INFO, as a .ry.absent marker does; any other empty copy WARNs, as
-  one a release before 7.309.0 cut short; every empty copy FAILed as unusable
-  for recovery, and such a .ry.orig, which no run replaces, on every --verify
-- verify: a .ry.orig from before 7.176.0 beside a managed file other than a
-  boot file or the fstab reads as its only copy; it read as seeding
-  backups/*.ry.orig, which ry-install does for those 5 alone
-- verify: a mkinitcpio.conf line ending in \ joins the next one when the
-  \ splits a word or sits in an open quote or (, as bash joins it before
-  mkinitcpio reads HOOKS, MODULES, or COMPRESSION; a quoted value lost the
-  tokens after the break, which read MISSING
-- verify: an sdboot-manage.conf key other than LINUX_OPTIONS whose line ends
-  in CR LF reads MISSING, as bash keeps the CR in the value, and sdboot-manage
-  takes a yes\r as no; it read present
-- verify: a preset _config is read as mkinitcpio -P reads it: ${p}_config,
-  else ALL_config, an exported one included, for each preset in PRESETS as
-  one-line PRESETS=(...) and PRESETS+=(...) lines set it, and every _config in
-  a preset file with neither; a _config for a preset PRESETS does not build
-  WARNed, and an exported ALL_config got no row
-- verify: a FIFO at a managed path reads unreadable in the checksum rows and
-  is drift to --check; reading it waited for a writer, so neither --verify nor
-  --check finished
-- verify: an Unknown kernel command line parameters line that lists
-  split_lock_detect beside another token, as splash on a kernel before 7.1,
-  counts as an unrelated complaint; the row read No kernel parser rejections
-  this boot
-- verify: Wi-Fi power save is read on the connected Wi-Fi device; with two
-  adapters it read the first by name, which may be idle
-- verify: a user manager that does not answer while its bus socket remains, as
-  after a crash, WARNs that user-unit health is unverified; it read the unit
-  not present
-- verify: a missing /etc/fstab, or a dangling link at it, reads not found in
-  both fstab checks, as ry-install says; it read not readable, or a sudo lapse
-- verify: the ESP layout FAIL for an XBOOTLDR $BOOT names the vfat ESP the
-  findmnt fallback found, as ry-install's refusal does; it read no ESP found
-- verify: the live logind and resolved reads give up after 3 s, and no answer
-  to the first logind key marks all unverified; a logind that held its bus
-  name but never answered stalled --verify for 200 s
-- verify: the Bluetooth roles check runs pactl with PULSE_COOKIE set to
-  /dev/zero unless one is set, so libpulse writes no cookie; it created
-  ~/.config/pulse/cookie when none existed yet
-- verify: the root NetworkManager --print-config probe passes an empty
-  --intern-config, so it writes nothing; as root, NetworkManager wrote a
-  missing or stale /var/lib/NetworkManager/NetworkManager-intern.conf
-- verify: the Bluetooth roles check runs pactl only while
-  pipewire-pulse.service or pulseaudio.service is active, and otherwise skips
-  with INFO; on a --verify before any audio client had run, its pactl
-  socket-activated pipewire-pulse, which started PipeWire, WirePlumber, rtkit,
-  and polkit
-- verify: a FIFO or other non-regular file at /etc/mkinitcpio.conf, at a
-  NetworkManager conf file, or named *.preset in /etc/mkinitcpio.d no longer
-  hangs --verify; awk, NetworkManager --print-config, grep, and cat each
-  waited on it for a writer, as this release's managed-path FIFO fix covered
-  only the checksum read
-- verify: the Bluetooth roles check points pactl at the per-user server socket
-  unless PULSE_SERVER is set, so libpulse creates no runtime directory; with
-  no socket it WARNs the HFP/HSP state unverified
-- verify: the NetworkManager connections row counts a keyfile whose name holds
-  a newline once, and skips a name only where it starts with a dot or ends in
-  ~, a mkstemp suffix, .pem, or .der, as NetworkManager does
-- verify: a pacman -Qq that fails reading pacman.conf or an Include= file only
-  root reads lists the local database through root's pacman-conf DBPath, read
-  as the user with no config, and the WARN names pacman.conf, its Include=
-  files, and the local database; the package rows were all skipped as a
-  local-database read error; root's pacman is never run, as its gpg can
-  rewrite the keyring's trustdb
-- cli: a script path with a newline before its end stays whole in the Usage
-  line, the JSONL header argv, and the --check override hint, and the argparse
-  and root-guard messages give its whole file name, a control character or an
-  invalid byte in it as ?; split at the newline, -h printed two Usage lines
-  and the hint was logged twice, each with half the path
-- cli: --help says -h and -v are honored before the root guard; it said before
-  all checks, though a sourced or piped run exits 1 first
-- cli: the argument errors and the root-guard refusal show fish 3's code point
-  past U+10FFFF as ?, as a C1 control; under fish 3.6 and 3.7 a UTF-8-shaped
-  sequence past U+10FFFF reached stderr raw
-- cleanup: the child reaper leaves the jobs fish's startup files started, such
-  as a config.fish background job; it sent them SIGTERM, and SIGKILL to one
-  that outlived the grace
-- logging: a value with a UTF-8-shaped sequence past U+10FFFF becomes U+FFFD
-  under fish 3 too, so the JSONL line stays UTF-8
+- Exit `3` unless `NM_WIFI_BACKEND`, `NM_LOG_LEVEL`,
+  `NM_DISPATCHER_LOGLEVELMAX` and `EXPECTED_SCALING_DRIVER` are one word and
+  `LOGIND_IGNORE_KEYS` all letters.
+- Exit `1` on a sourced or piped run whatever language fish is set to, and on
+  a script read from a FIFO such as Bash's `<(...)`.
+- Stop hanging on a FIFO at a managed path, a NetworkManager file or a
+  `mkinitcpio` preset.
+- Report `WARN`, not `FAIL`, for an empty backup copy; a file that was empty
+  before ry-install reads `INFO`.
+- Join backslash-ended lines of `mkinitcpio.conf` and find each preset's
+  configuration file as `mkinitcpio` does.
+- Report `sdboot-manage.conf` keys other than `LINUX_OPTIONS` as `MISSING`
+  when their line ends in CR LF, which `sdboot-manage` misreads.
+- Report unknown kernel parameters that the kernel lists next to
+  `split_lock_detect`.
+- Check packages also when only root can read `pacman.conf` or a file it
+  includes.
+- Keep the Bluetooth and NetworkManager checks from starting services or
+  writing files.
+- Wait at most 3 s for logind and resolved, and report `WARN` when the user
+  manager does not answer.
+- Read Wi-Fi power save on the connected device, and count connection files as
+  NetworkManager does.
+- Correct the hints on which file holds the boot options under
+  `systemd-boot-manager` 22 and later.
+- Stop ending background jobs that `config.fish` started.
+- Give the real reason when a sudo password fails, the log directory is not
+  writable or `/boot` is an XBOOTLDR partition.
+- Keep a newline or invalid bytes in the script's path, a setting or an
+  argument from garbling messages and the log.
 
 ### Security
 
-- verify: the kernel parameter scan reads only one-line kernel records, takes
-  the boot marker only where a record starts with it, and FAILs a token only
-  on the kernel's own command-line or module-parameter complaint naming it,
-  skipping a filesystem's Unknown parameter line; any local user could FAIL
-  working tokens with a tmpfs mount option, a file name holding a newline, or
-  text standing in for the boot lines
-- verify: a file's mode and owner rows print control bytes in its name as ?,
-  as the stray-file rows do; a NetworkManager keyfile named after an SSID with
-  ESC bytes could erase its own FAIL row
+- Judge kernel parameters only by the kernel's own log records, so that no
+  local user can make a working one read `FAIL`.
+- Print control bytes in filenames as `?` in the mode and owner rows, so that
+  a Wi-Fi name cannot erase its own `FAIL` row.
 
 ## [7.309.0] - 2026-12-05
 
 ### Added
 
-- verify: .ry.orig copies in ~/ry-install/backups are checked as the .ry.bak
-  ones are, and BACKUP_SWEEP counts both; a .ry.absent marker is listed as a
-  file ry-install created; a .ry.orig beside a managed file, from before
-  7.176.0, reads as the original
-- verify: the first boot entry missing KERNEL_PARAMS tokens is followed by one
-  hint, which names the file the options come from and ends in sudo
-  sdboot-manage gen
-- license: SPDX and copyright lines head the script
-
-### Changed
-
-- cli: --help says -h and -v exit 1 when stdout is full or broken, or closed
-  under fish 3, as fish 4 reopens a closed one on /dev/null; its Files lines
-  name the .ry.orig copy and the .ry.absent marker
-- readme: the exit codes and the Checksum row follow the other changes of this
-  release
-- changelog: dates its two newest entries, names the versions with no entry,
-  and adds the 7.307.0 README clone path and the 7.251.0 - 7.252.0 log keys
-  HARDWARE_MATCH and ROOT_UUID_OK
+- Check the `.ry.orig` copies in `~/ry-install/backups` and list the
+  `.ry.absent` markers.
+- Hint at the file that sets the options and at `sudo sdboot-manage gen` when
+  a boot entry lacks `KERNEL_PARAMS` tokens.
+- Add SPDX license and copyright lines to the script.
 
 ### Fixed
 
-- verify: an enabled bluetooth.service on a host with no Bluetooth controller
-  WARNs that its start condition skips it, and --check reads only its enabled
-  state; it FAILed and --check exited 10
-- verify: no NetworkManager keyfile, or a Wi-Fi device not connected, while a
-  wired link is connected is INFO; both WARNed
-- verify: a failed dmesg while sudo is cached reads dmesg failed (rc=N), not
-  journalctl and dmesg both empty
-- verify: a directory or other non-regular file at a managed path reads Not a
-  regular file, not File NOT FOUND
+- Report `WARN`, not `FAIL`, for an enabled `bluetooth.service` on a host
+  without a controller; `--check` then no longer exits `10`.
+- Report `INFO`, not `WARN`, for missing connection files or an unconnected
+  Wi-Fi device while a wired link is connected.
+- Report a failed `dmesg` and a directory at a managed path as such, not as
+  empty or missing.
 
 ## [7.308.0] - 2026-12-03
 
 ### Added
 
-- verify: logind's live Handle*Key settings and resolved's live mDNS and LLMNR
-  are read over the system bus; a difference WARNs
-- verify: on a connected Wi-Fi device, live power save is read with iw against
-  NM_WIFI_POWERSAVE; a difference WARNs
-
-### Changed
-
-- readme: the Service state and Wi-Fi state rows name the live checks
+- Check logind's live `Handle*Key` settings and resolved's live mDNS and
+  LLMNR, with a `WARN` on a difference.
+- Check live Wi-Fi power save against `NM_WIFI_POWERSAVE`, with a `WARN` on a
+  difference.
 
 ## [7.307.0] - 2026-12-03
 
 ### Changed
 
-- verify: a missing EXPECTED_VULKAN_PKGS member hints pacman -Syu, without
-  --needed
-- readme: Quick Start clones into ~/src/ry-verify
+- Suggest `pacman -Syu` without `--needed` for a missing package of
+  `EXPECTED_VULKAN_PKGS`.
+- Use `~/src` as the clone directory in the README's Quick Start.
 
 ## [7.306.0] - 2026-12-02
 
 ### Added
 
-- verify: active swap devices are read from /proc/swaps; zram is OK, no device
-  WARNs, any other INFOs
-- verify: xswap with zswap off WARNs
-- logging: new SWAP_RUNTIME key (devices, zram)
+- Check and log the active swap devices, with `OK` for zram, `INFO` for any
+  other device and `WARN` for none.
+- Report `WARN` when xswap is present but zswap is off.
 
 ## [7.305.0] - 2026-12-01
 
-### Changed
-
-- verify: a missing iw(8) hints pacman -Syu iw, without --needed
-- consistency: the checksum section header spells out versus
-
 ### Fixed
 
-- verify: a missing cpupower.service hints pacman -Syu cpupower
-- verify: a missing kernel image hints pacman -Syu, not pacman -S
+- Suggest `pacman -Syu` in the hints for a missing kernel image,
+  `cpupower.service` and `iw`.
 
 ## [7.304.0] - 2026-11-26
 
 ### Fixed
 
-- verify: without iw(8) the regulatory domain WARNs as not applied
+- Warn that the regulatory domain is not applied when `iw` is missing.
 
 ## [7.300.0] - 2026-11-20
 
 ### Changed
 
-- consistency: boot-entry hints are dash-joined fixes with no Run: label
+- Drop the `Run:` label from the hints about boot entries.
 
 ## [7.276.0] - 2026-11-20
 
 ### Changed
 
-- consistency: the preset-directory probe quotes its test operands
+- Quote the test operands in the check of the mkinitcpio preset directory.
 
 ## [7.275.0] - 2026-11-19
 
 ### Changed
 
-- consistency: refusals read refusing to
+- Word all refusals the same way, with "refusing to".
 
 ## [7.274.0] - 2026-11-19
 
 ### Changed
 
-- consistency: messages drop abbreviations
-- consistency: --help groups its sections
+- Group the sections of `--help` and spell out abbreviations in messages.
 
 ### Fixed
 
-- verify: a GKeyFile key with a tab before its [locale] parses
-- verify: a lapse in a permission loop says the rest went unchecked
+- Accept a tab before the `[locale]` part of a key in NetworkManager and BlueZ
+  files.
+- Say that the remaining file permissions went unchecked when the sudo cache
+  lapses midway.
 
 ## [7.273.0] - 2026-11-19
 
 ### Changed
 
-- consistency: messages drop sentence periods
+- Drop the period at the end of messages.
 
 ## [7.269.0] - 2026-11-16
 
 ### Fixed
 
-- preflight: a verifypw that lets sudo -v skip authentication prompts once
-  instead of exiting 3
+- Prompt once instead of exiting `3` when the sudoers setting `verifypw` lets
+  `sudo -v` skip authentication.
 
 ## [7.267.0] - 2026-11-14
 
 ### Fixed
 
-- check: a lapse at the ruleset read exits 3, not 10
-- verify: a lapse at the dmesg or ruleset read WARNs as a lapse
+- Exit `3` instead of `10` from `--check` when the sudo cache lapses before
+  the firewall ruleset is read.
+- Name the lapsed sudo cache in the `WARN` when it blocks the read of the
+  kernel log or the firewall ruleset.
 
 ## [7.266.0] - 2026-11-12
 
 ### Added
 
-- verify: processor.max_cstate is read back as root (0400 node)
+- Check the live value of `processor.max_cstate`, which only root can read.
 
 ## [7.265.0] - 2026-11-11
 
 ### Added
 
-- logging: every run logs KERNEL_RELEASE
+- Log the kernel release in every run.
 
 ## [7.264.0] - 2026-11-11
 
-### Changed
-
-- consistency: messages read user bus
-
 ### Removed
 
-- report: --report is gone (exit 2) and exit 1 no longer means an unwritten
-  report
+- Remove the `--report` option (now exit `2`) and the use of exit `1` for an
+  unwritten report.
 
 ### Fixed
 
-- guard: a few-byte inherited fish_read_limit value no longer breaks startup
+- Start normally when the environment sets `fish_read_limit` to a few bytes.
 
 ## [7.260.0] - 2026-11-04
 
 ### Added
 
-- verify: an ESP not at /boot or an XBOOTLDR $BOOT FAILs
-- logging: new VERIFY_ESP_LAYOUT_FAIL key
+- Report `FAIL` when the ESP is not at `/boot` or `$BOOT` is an XBOOTLDR
+  partition.
 
 ### Changed
 
-- guard: fish_read_limit is pinned to 1 GiB
-- verify: amd_pstate status is checked against KERNEL_PARAMS
+- Check the `amd_pstate` status against the value in `KERNEL_PARAMS`.
+- Raise the pinned `fish_read_limit` from 100 MiB to 1 GiB.
 
 ### Fixed
 
-- check: an empty but readable /proc/cmdline is drift in every token
-- verify: an entry with no initrd line or a path out of $BOOT FAILs
-- verify: /boot is probed only as root
-- verify: unlistable dirs name a sudo lapse or a read error
-- verify: empty HOOKS=() FAILs
-- logging: VERIFY_STATIC_READ_FAIL also logs with no root UUID
+- Report `FAIL` for an empty `HOOKS=()` and a boot entry without an `initrd`
+  line or with a path outside `$BOOT`.
+- Count an empty but readable `/proc/cmdline` as drift in every kernel
+  parameter.
+- Probe `/boot` only as root and name a lapsed sudo cache or a read error when
+  a directory cannot be listed.
+- Log a failed read of a managed file also when the root UUID is unknown.
 
 ## [7.258.0] - 2026-10-29
 
 ### Added
 
-- verify: nftables.conf gains flush, table, drop, accept and policy rows
-
-### Changed
-
-- logging: VERIFY_RESULT names its scope
+- Check the flush, table, drop, accept and policy lines of
+  `/etc/nftables.conf`.
 
 ### Fixed
 
-- guard: fish_read_limit is pinned to 100 MiB
-- signals: a signal counts carried rows once in the JSONL footer
-- check: a lapsed mode or owner probe exits 3
-- check: a running MASK unit with no file is drift
-- verify: each linux entry's kernel and initrd must exist in $BOOT, not as a
-  directory
-- verify: iw-regdomain, loader.conf, NetworkManager and BlueZ files are read
-  as their parser reads them
-- verify: udev lines ending in \ join and an unparsable rule drops
-- verify: a dangling /etc/fstab .ry.bak or .ry.orig link is a stray
-- verify: a lapsed probe WARNs, once per check
+- Require the kernel and `initrd` of each `linux` boot entry to be files in
+  `$BOOT`, not directories.
+- Count a running `MASK` unit without a unit file as drift, and exit `3` from
+  `--check` when the sudo cache lapses before a mode or owner read.
+- Read `iw-regdomain`, `loader.conf`, NetworkManager, BlueZ and udev rule
+  files the way their own programs do.
+- Report `WARN` once per check when the sudo cache lapses.
+- List a dangling `.ry.bak` or `.ry.orig` link of `/etc/fstab` as a stray
+  file.
+- Name the phase in the logged verification result, and count results once in
+  the log footer when a signal ends the run.
+- Pin `fish_read_limit` to 100 MiB.
 
 ## [7.257.1] - 2026-10-28
 
 ### Added
 
-- preflight: an EXPECTED_VULKAN_PKGS member in PKGS_DEL is refused
+- Refuse to run when a package is in both `EXPECTED_VULKAN_PKGS` and
+  `PKGS_DEL`.
 
 ## [7.257.0] - 2026-10-27
 
 ### Added
 
-- verify: each linux entry's kernel and initrd must exist non-empty in $BOOT
+- Check that the kernel and `initrd` of each `linux` boot entry exist in
+  `$BOOT` and are not empty.
 
 ### Fixed
 
-- verify: an `hfp_*/hsp_*` role in WP_BLUEZ_ROLES skips the HFP/HSP profile
-  WARN
-- verify: root=UUID= must be a whole token
-- verify: an empty cmdline FAILs
-- verify: a lapse at the HOOKS check WARNs per hook
-- verify: a multi-line HOOKS+=() or MODULES+=() appends
-- logging: BLUEZ_ROLES_RUNTIME headset= counts cards
+- Report `FAIL` for an empty `/etc/kernel/cmdline` and for a `root=UUID=` that
+  is only part of a token.
+- Read a multi-line `HOOKS+=()` or `MODULES+=()` as an addition to the array.
+- Skip the HFP/HSP `WARN` when `WP_BLUEZ_ROLES` holds such a role, and log how
+  many cards offer the profile.
+- Report `WARN` for each hook that a lapsed sudo cache left unchecked.
 
 ## [7.256.0] - 2026-10-24
 
 ### Added
 
-- preflight: WP_BLUEZ_ROLES entries must be PipeWire role names
-- verify: check the bluez5.roles drop-in and WARN on other config that sets it
-  or overrides monitor.bluez.properties
-- verify: WARN when a connected Bluetooth card offers an HFP/HSP profile
-  (pactl)
+- Check `51-ry-bluez-roles.conf` and report `WARN` for other config that sets
+  `bluez5.roles` or overrides `monitor.bluez.properties`.
+- Refuse `WP_BLUEZ_ROLES` entries that are not PipeWire role names.
+- Report `WARN` when `pactl` lists an HFP or HSP profile on a connected
+  Bluetooth card.
 
 ## [7.255.0] - 2026-10-21
 
 ### Fixed
 
-- preflight: a HOME with a control character takes the passwd entry, and a
-  passwd entry with one exits 3
-- preflight: uncached sudo with no TTY prints one ERR
-- check: a masked MASK unit activating, reloading or refreshing is drift
-- check: an expected unit reloading is not drift
-- check: a system file not owned by root:root is drift
-- verify: LINUX_OPTIONS reads as bash does
-- verify: unreadable amdgpu params WARN
-- verify: a masked unit refreshing FAILs as active
-- verify: a running masked unit FAILs once, at runtime
-- verify: fstab mount points decode and resolve as mount does
-- verify: the live fstab check reads a stacked target's first mount
-- verify: key=value rows read keys as their parser does
-- verify: HOOKS+=() appends
-- verify: MangoHud lines end at #
-- verify: loader entries list as systemd-boot lists them
-- verify: IgnorePkg and ParallelDownloads come from pacman-conf
-- verify: the parameter scan reads dmesg when the journal lacks the boot lines
-- verify: a HOME under /etc or /boot is not read as system files
+- Use the passwd entry for a `HOME` with a control character, exit `3` if that
+  has one too and read a `HOME` under `/etc` or `/boot` without sudo.
+- Count a managed system file not owned by `root:root` as drift, but no longer
+  an expected unit that is reloading.
+- Treat a masked unit that is activating, reloading or refreshing as running,
+  with one `FAIL` in the runtime phase.
+- Read boot entries, fstab, `pacman.conf`, `MangoHud.conf`, `LINUX_OPTIONS`,
+  `HOOKS+=()` and key=value lines the way their own programs do.
+- Look for rejected kernel parameters in `dmesg` when the journal lacks the
+  boot messages.
+- Compare only the first of several mounts on one target with `/etc/fstab`.
+- Report `WARN` when `amdgpu` parameters cannot be read.
+- Print a single error when sudo is not cached and there is no terminal for a
+  prompt.
 
 ## [7.254.0] - 2026-10-20
 
 ### Fixed
 
-- cli: argument errors escape control characters, C1 and raw bytes
-- cli: -h or -v ending in a newline exits 2
-- preflight: a relative HOME takes the passwd entry, and a relative passwd
-  entry exits 3
-- preflight: an embedded value ending in a newline is refused
-- verify: HOOKS, MODULES and COMPRESSION values match whole tokens
-- verify: a missing BINARIES= or FILES= line FAILs
-- verify: a GPU DPM mismatch counts one FAIL per card
-- verify: bool params take any kstrtobool spelling
-- verify: unreadable cpufreq params WARN
-- verify: a masked unit activating or reloading FAILs as active
+- Use the passwd entry for a relative `HOME`, and exit `3` if that is relative
+  too or if a setting ends in a newline.
+- Exit `2` for `-h` or `-v` with a trailing newline, and escape control
+  characters and raw bytes in argument errors.
+- Match whole words in `HOOKS`, `MODULES` and `COMPRESSION` and report `FAIL`
+  for a missing `BINARIES=` or `FILES=` line.
+- Report `FAIL` for a masked unit that is activating or reloading.
+- Report a GPU DPM mismatch as one `FAIL` per card.
+- Report `WARN` when CPU frequency settings cannot be read.
+- Accept every spelling of a boolean module parameter that the kernel accepts.
 
 ## [7.252.0] - 2026-10-19
 
 ### Added
 
-- logging: new ROOT_UUID_OK key
+- Log a passed root UUID check.
 
 ### Changed
 
-- preflight: an empty or non-directory HOME names the value
+- Name the value of `HOME` in the error when it is empty or not a directory.
 
 ### Fixed
 
-- verify: only the .ry.bak names of the boot files and fstab are checked, and
-  an empty copy there still FAILs
-- verify: mkinitcpio.d behind 0700 is read as root
-- verify: a linux entry with no options line FAILs as missing every
-  KERNEL_PARAMS token
+- Report `FAIL` for every kernel parameter when a `linux` entry has no
+  `options` line.
+- Limit the backup check to the boot files and fstab, where an empty copy
+  still reads `FAIL`.
+- Read a root-only `/etc/mkinitcpio.d` as root.
 
 ## [7.251.0] - 2026-10-18
 
 ### Added
 
-- logging: new HARDWARE_MATCH key
+- Log a passed hardware check.
 
 ### Fixed
 
-- signals: a signal in an early exit before the main handler keeps its code
-- check: a RemainAfterExit nftables.service is probed for a live ruleset
-- verify: conf.d dirs behind 0700 are read as root
+- Look for a live firewall ruleset in `--check` even when `RemainAfterExit`
+  keeps `nftables.service` active.
+- Keep the exit code when a signal lands in an early exit before the main
+  signal handler is set up.
+- Read root-only `conf.d` directories as root.
 
 ### Security
 
-- guard: a universal _ROOT_UUID never steers the cmdline checks
+- Never take the root UUID for the kernel command line from a fish universal
+  variable.
 
 ## [7.250.0] - 2026-10-18
 
 ### Added
 
-- verify: report a preset _config, a WARN when it names another file
+- Report a `_config` that a mkinitcpio preset sets, with a `WARN` when it
+  names another file.
 
 ### Fixed
 
-- guard: regex-easyesc off exits 3 (--check silent)
-- guard: an early exit or a signal before the JSONL header removes only the
-  empty dirs this run created
-- guard: config.fish job control or IFS no longer steers a run
-- signals: a second startup signal no longer exits 0 or 1
-- signals: a signal in an early exit's last step keeps its code
-- verify: a dangling .ry.bak or .ry.orig link is a stray
-- verify: a directory at a .ry.bak name WARNs
-- verify: modprobe.d, initcpio/install and NM dirs behind 0700 are read as
-  root
-- logging: the preflight log starts early
+- Keep the exit code when a second signal arrives at startup or a signal lands
+  in the last step of an early exit.
+- Read root-only `modprobe.d`, `initcpio/install` and NetworkManager
+  directories as root.
+- List a dangling `.ry.bak` or `.ry.orig` link as stray and report `WARN` for
+  a directory with a `.ry.bak` name.
+- Start the log early, and on an early exit or a signal remove only the empty
+  directories that the run itself created.
 
 ### Security
 
-- guard: inherited internal state (env, config.fish) is erased
-- guard: a universal named like internal state exits 3 (--check silent)
-- guard: an early exit or a signal before the JSONL header runs no user
-  _do_cleanup
+- Exit `3` when a fish universal variable is named like an internal one or
+  fish's `regex-easyesc` feature is off, silently in `--check`.
+- Erase internal state inherited from the environment or `config.fish`, and
+  ignore job control and `IFS` set in `config.fish`.
+- Run no user function in place of the script's own cleanup on an early exit
+  or a signal.
 
 ## [7.249.0] - 2026-10-17
 
 ### Changed
 
-- verify: scaling driver, governor and EPP get one row each
+- Show the CPU scaling driver, governor and EPP in one row each.
 
 ## [7.248.0] - 2026-10-17
 
 ### Added
 
-- env: SDL_GAMECONTROLLER_IGNORE_DEVICES gains 0x3434/0x0b00 (Q0 HE)
-- configuration: expect the Xbox Wireless Controller libinput ignore
+- Add the Keychron Q0 HE (`0x3434/0x0b00`) to
+  `SDL_GAMECONTROLLER_IGNORE_DEVICES`.
+- Have libinput ignore the Xbox Wireless Controller, set in
+  `99-ry-perf.rules`.
 
 ## [7.247.0] - 2026-10-15
 
 ### Added
 
-- preflight: MODULES and HOOKS tokens are charset-checked
+- Refuse `MKINITCPIO_MODULES` and `MKINITCPIO_HOOKS` entries with invalid
+  characters.
 
 ### Fixed
 
-- check: a masked MASK unit still running is drift
-- verify: a running MASK unit not masked is named
-- verify: efi and chainload entries are skipped
-- verify: a file in a root-only directory is checked with sudo
-- logging: a failed date leaves the header ts empty
+- Count a masked unit that still runs as drift and name a running `MASK` unit
+  that is not masked.
+- Check files in root-only directories with sudo.
+- Skip `efi` and chainload entries in the boot entry checks.
+- Leave the time in the log header empty when `date` fails.
 
 ## [7.245.0] - 2026-10-14
 
 ### Changed
 
-- verify: each missing Vulkan package gets its own hint
+- Give each missing Vulkan package its own hint.
 
 ### Removed
 
-- signals: drop the PIPE handler
+- Drop the `SIGPIPE` handler.
 
 ### Fixed
 
-- guard: a missing findmnt exits 3
-- preflight: a passing sudo -n -v with sudo -n unusable exits 3
-- verify: the IPv4 ping WARN names systemctl restart
-- verify: sysctl keys and values trim as the generator writes them
-- verify: a symlinked loader/entries dir is listed
-- logging: STDERR_WRITE_FAIL logs once
+- Exit `3` when `sudo -v` succeeds but `sudo -n` still cannot be used.
+- Exit `3` when `findmnt` is missing.
+- Check the boot entries also when `loader/entries` is a symlink.
+- Trim sysctl keys and values the way they are written to the file.
+- Name `systemctl restart` in the `WARN` about the IPv4 ping rule.
+- Log a failed write to stderr only once.
 
 ## [7.243.0] - 2026-10-14
 
 ### Added
 
-- verify: mkinitcpio.conf.d drop-ins and dotfiles warn as overrides
+- Report `WARN` for `mkinitcpio.conf.d` drop-ins and dotfiles, which override
+  `mkinitcpio.conf`.
 
 ### Changed
 
-- logging: a failed stderr write stops terminal output
+- Stop writing to the terminal after a write to stderr fails.
 
 ### Fixed
 
-- preflight: the dual-stack WARN names both nftables generators
-- preflight: a sudo -v that caches nothing (timestamp_timeout=0) exits 3
-- check: --check stays silent when id(1) is missing or the disk is full
-- check: a lapse sizing a file or probing nftables exits 3
-- verify: an ext4 row with several commit= FAILs as a pending rewrite
-- verify: $'...'-quoted ENV_VARS are decoded
-- verify: a killed run's temp file is a stray
-- verify: stray and NM connection sweeps follow symlinked dirs
+- Exit `3` when `sudo -v` caches nothing (`timestamp_timeout=0`).
+- Keep `--check` silent when `id` is missing or the disk is full, and exit `3`
+  when the sudo cache lapses before a file size or nftables read.
+- Report `FAIL` for an ext4 fstab row with several `commit=` options.
+- Decode `ENV_VARS` values that the session reports in `$'...'` quotes.
+- List a killed run's temporary file as stray and follow symlinked directories
+  in the stray and NetworkManager checks.
 
 ### Security
 
-- guard: TMPDIR is pinned to /tmp
+- Pin `TMPDIR` to `/tmp`.
 
 ## [7.242.0] - 2026-10-13
 
 ### Changed
 
-- consistency: error text reads 'unparsable', not 'unparseable'
+- Use the spelling "unparsable" in error texts.
 
 ## [7.241.0] - 2026-10-10
 
 ### Fixed
 
-- verify: the policy-drop FAIL names systemctl restart
-- logging: a signal before the header leaves no footer-only JSONL
+- Name `systemctl restart` in the `FAIL` about a missing default-drop policy.
+- Leave no log with only a footer when a signal arrives before its header.
 
 ## [7.240.0] - 2026-10-09
 
 ### Fixed
 
-- preflight: iommu=off counts as no IOMMU for amdxdna
-- verify: an ext4 row with nolazytime FAILs as a pending rewrite
+- Refuse `iommu=off` in `KERNEL_PARAMS` while `BLACKLIST_AMDXDNA` is `false`.
+- Report `FAIL` for an ext4 fstab row with `nolazytime`.
 
 ## [7.235.0] - 2026-10-09
 
 ### Fixed
 
-- verify: the missing Vulkan package hint reads pacman -Syu --needed
+- Suggest `pacman -Syu --needed` for a missing Vulkan package.
 
 ## [7.234.0] - 2026-10-09
 
 ### Fixed
 
-- guard: a sourced or piped run is refused under any locale
-- guard: a startup signal exits 128+N silently
-- cli: -h and -v exit 1 on a full stdout (closed too, under fish 3)
-- check: --check keeps fish's log write errors off stderr
-- verify: a token only in a comment fails
-- verify: BLS options lines combine
-- verify: an active nftables unit without a live policy drop FAILs, a failed
-  one warns
-- verify: sudo lapses WARN, not FAIL
-- verify: a symlinked file under /boot is refused
+- Report `FAIL` if `nftables.service` is active without a live default-drop
+  policy, and `WARN` if it failed but the policy is live.
+- Report `FAIL` for a `mkinitcpio.conf` value that is only in a comment, and
+  read all `options` lines of a boot entry.
+- Report `FAIL` for a symlinked file under `/boot`.
+- Refuse a sourced or piped run under any locale.
+- Exit `128+N` without a message on a signal during startup.
+- Exit `1` when `-h` or `-v` cannot write to a full stdout or, under fish 3, a
+  closed one.
+- Report `WARN` instead of `FAIL` in more checks that a lapsed sudo cache
+  prevents.
+- Keep fish's log write errors off stderr in `--check`.
 
 ## [7.233.0] - 2026-10-08
 
 ### Fixed
 
-- read-only: no mode creates ~/ry-install/backups, chmods ~/ry-install or
-  writes to /tmp
-- cli: --h through --versio are honored before the root guard
-- check: a signal before argument parsing prints no 'Caught SIGTERM'
-- verify: startup WARNs count in the Combined line and footer
-- verify: bytes after a NUL read MISMATCH
-- verify: a duplicate HOOKS= line warns once
-- verify: ESP autodetect reads the topmost non-autofs mount
+- Stop creating `~/ry-install/backups`, changing the mode of an existing
+  `~/ry-install` and writing to `/tmp`.
+- Report `MISMATCH` for a managed file with bytes after a NUL.
+- Check `/boot` and the ESP by the topmost mount that is not `autofs`.
+- Let abbreviations such as `--hel` and `--versio` work as root, like `--help`
+  and `--version`.
+- Keep `--check` silent when a signal arrives before the arguments are parsed.
+- Count startup warnings in the `Combined` line and the log footer.
+- Warn only once about a duplicate `HOOKS=` line.
 
 ### Security
 
-- read-only: a group- or world-writable ~/ry-install exits 3
+- Exit `3` when `~/ry-install` is group- or world-writable.
 
 ## [7.232.0] - 2026-10-08
 
 ### Changed
 
-- configuration: MangoHud expects text_outline=0
+- Set `text_outline=0` in the MangoHud configuration.
 
 ## [7.231.0] - 2026-10-06
 
 ### Fixed
 
-- verify: an unreadable sdboot conf.d warns
+- Report `WARN` for an unreadable `sdboot-manage.conf.d`.
 
 ## [7.230.0] - 2026-10-06
 
 ### Fixed
 
-- verify: stray-sibling match drops the ? wildcard
+- Find stray files named after a managed file also under fish 4, where `?` is
+  no longer a wildcard.
 
 ## [7.229.0] - 2026-10-05
 
 ### Added
 
-- verify: list strays beside managed files
+- List stray files beside managed files.
 
 ### Changed
 
-- configuration: MangoHud expects no_small_font and alpha=0.8, not
-  text_outline
+- Set `no_small_font` and `alpha=0.8` in the MangoHud configuration and
+  comment out `text_outline`.
 
 ### Removed
 
-- verify: drop soft-mixer checks
+- Remove the WirePlumber soft-mixer rule and its checks.
 
 ## [7.224.0] - 2026-10-03
 
 ### Fixed
 
-- verify: live fstab is checked against the fstab options
+- Check live ext4 mounts against the options in `/etc/fstab`.
 
 ## [7.223.0] - 2026-10-03
 
 ### Fixed
 
-- verify: more parser rejections are caught
+- Catch more kernel messages that reject a managed parameter.
 
 ## [7.220.0] - 2026-10-03
 
 ### Added
 
-- env: expect SDL_GAMECONTROLLER_IGNORE_DEVICES
-- packages: expect pipewire-jack installed
-- verify: the WirePlumber rule is checked in file and via pactl
+- Add the package `pipewire-jack`.
+- Add the environment variable `SDL_GAMECONTROLLER_IGNORE_DEVICES` for the
+  Keychron K2 HE and the Link receiver.
+- Check the WirePlumber soft-mixer rule in its file and with `pactl`.
 
 ## [7.219.0] - 2026-09-26
 
 ### Fixed
 
-- verify: an unreadable expected unit warns instead of failing
+- Report `WARN`, not `FAIL`, for an expected unit whose state cannot be read.
 
 ## [7.218.0] - 2026-09-26
 
 ### Changed
 
-- verify: a sysctl or environment.d generator failure names entries
+- Name the malformed entries when the sysctl or `environment.d` content cannot
+  be generated.
 
 ## [7.217.0] - 2026-09-25
 
 ### Changed
 
-- perf: governor performance -> powersave, EPP performance kept
-- env: RADV_PERFTEST=nggc -> nggc,nircache
+- Change the CPU governor from `performance` to `powersave` and keep EPP at
+  `performance`.
+- Change the environment variable `RADV_PERFTEST` from `nggc` to
+  `nggc,nircache`.
 
 ### Removed
 
-- kernel: drop ttm.pages_limit=20971520
+- Remove the kernel parameter `ttm.pages_limit=20971520`.
 
 ## [7.215.0] - 2026-09-22
 
 ### Fixed
 
-- report: states grade as the ledger
+- Grade each state in the HTML report like the matching result row.
 
 ## [7.214.0] - 2026-09-22
 
 ### Added
 
-- report: --report runs --verify and writes an HTML report
+- Add `--report`, which runs `--verify` and writes an HTML report.
 
 ## [7.212.1] - 2026-09-21
 
 ### Added
 
-- env: expect RADV_PERFTEST=nggc and MANGOHUD_DLSYM=1
+- Add the environment variables `RADV_PERFTEST=nggc` and `MANGOHUD_DLSYM=1`.
 
 ## [7.210.0] - 2026-09-21
 
 ### Fixed
 
-- cli: glued short flags take only h and v; -Vh and -hV fail like -V
-- verify: unset ENV_VARS name daemon-reload
+- Refuse `-Vh` and `-hV` like `-V`, as only `-h` and `-v` can be combined.
+- Suggest `systemctl --user daemon-reload` for an environment variable that is
+  not set in the session.
 
 ## [7.209.0] - 2026-09-20
 
 ### Changed
 
-- perf: expect governor performance again
+- Change the CPU governor back to `performance`.
 
 ## [7.207.0] - 2026-09-20
 
 ### Fixed
 
-- verify: a symlinked destination fails once, its perms row INFO
-- verify: a sudo bail closes its section
+- Report a symlinked managed file as `FAIL` only once, with its permissions
+  row as `INFO`.
 
 ## [7.206.0] - 2026-09-19
 
 ### Changed
 
-- verify: check Bluetooth keys in emission order
-- verify: the nowatchdog label reads kernel.watchdog
+- List the Bluetooth keys in file order and name `kernel.watchdog` in the
+  `nowatchdog` row.
 
 ## [7.205.0] - 2026-09-17
 
 ### Changed
 
-- configuration: the cpupower header names EnvironmentFile=
+- State in the header of `cpupower-service.conf` that it is read via
+  `EnvironmentFile=`.
 
 ## [7.204.0] - 2026-09-17
 
 ### Added
 
-- kernel: expect nowatchdog
+- Add the kernel parameter `nowatchdog`.
 
 ### Changed
 
-- perf: expect governor powersave with EPP performance
+- Change the CPU governor from `performance` to `powersave` and keep EPP at
+  `performance`.
 
 ## [7.203.0] - 2026-09-17
 
 ### Added
 
-- configuration: expect the managed-file header on every file but
-  /etc/kernel/cmdline
-
-### Changed
-
-- verify: labels read Wi-Fi
+- Add a header to every managed file except `/etc/kernel/cmdline`.
 
 ## [7.202.0] - 2026-09-14
 
-### Added
-
-- check: record CHECK_SYMLINK_DRIFT
-
 ### Fixed
 
-- verify: a symlinked destination fails at checksum
+- Report a symlinked managed file as `FAIL` in `--verify` and as drift in
+  `--check`.
 
 ## [7.200.1] - 2026-09-09
 
 ### Added
 
-- check: log CHECK_*_DRIFT with the cause
+- Log the cause of each drift that `--check` finds.
 
 ## [7.200.0] - 2026-09-08
 
-### Added
+### Changed
 
-- verify: expect NetworkManager connectivity checking off
+- Disable the connectivity check of NetworkManager.
 
 ## [7.199.0] - 2026-09-06
 
 ### Added
 
-- kernel: add ttm.pages_limit=20971520
+- Add the kernel parameter `ttm.pages_limit=20971520`.
 
 ## [7.197.1] - 2026-09-06
 
 ### Added
 
-- verify: read back every module param token
+- Check the live value of every module parameter in `KERNEL_PARAMS`.
 
 ## [7.196.0] - 2026-09-05
 
 ### Changed
 
-- verify: module params get an exact integer compare
+- Compare integer module parameters exactly.
 
 ## [7.195.2] - 2026-09-03
 
 ### Fixed
 
-- check: silence every bootstrap gate
+- Keep `--check` silent whichever startup check fails.
 
 ## [7.195.1] - 2026-09-01
 
 ### Changed
 
-- verify: module params derive from KERNEL_PARAMS
+- Take the expected values of module parameters from `KERNEL_PARAMS`.
 
 ## [7.195.0] - 2026-08-29
 
 ### Added
 
-- sysctl: expect vm.watermark_scale_factor=125
+- Add the sysctl setting `vm.watermark_scale_factor=125`.
 
 ### Changed
 
-- kernel: set fsck.mode=force
-- env: GSK_RENDERER ngl -> gl
-- configuration: expect MangoHud cpu_stats enabled
+- Set the kernel parameter `fsck.mode=force`.
+- Change the environment variable `GSK_RENDERER` from `ngl` to `gl`.
+- Enable `cpu_stats` in the MangoHud configuration.
 
 ### Removed
 
-- env: drop PROTON_FSR4_INDICATOR=1
+- Remove the environment variable `PROTON_FSR4_INDICATOR=1`.
 
 ## [7.190.0] - 2026-08-25
 
 ### Changed
 
-- split: move ry-verify.fish here
+- Move `ry-verify.fish` to a repository of its own.
 
 ## [7.187.0] - 2026-08-22
 
 ### Fixed
 
-- check: take every --check abbreviation, silent rc 3
+- Give single-dash abbreviations of `--check`, such as `-ch`, the same silent
+  exit `3` when run as root.
 
 ## [7.185.1] - 2026-08-22
 
 ### Fixed
 
-- preflight: an NM_WIFI_POWERSAVE outside 0-3 exits 3
+- Exit `3` when `NM_WIFI_POWERSAVE` is not `0`, `1`, `2` or `3`.
 
 ## [7.181.0] - 2026-08-21
 
 ### Fixed
 
-- env: FSR4_WATERMARK -> PROTON_FSR4_INDICATOR=1
+- Replace the environment variable `FSR4_WATERMARK` with
+  `PROTON_FSR4_INDICATOR=1`.
 
 ## [7.180.0] - 2026-08-21
 
 ### Added
 
-- verify: check MangoHud
+- Check the MangoHud configuration.
 
 ## [7.177.0] - 2026-08-20
 
 ### Changed
 
-- split: move verify and check to ry-verify.fish
+- Move `--verify` and `--check` from `ry-install.fish` to the new script
+  `ry-verify.fish`.
 
 ## [7.176.0] - 2026-08-20
 
 ### Changed
 
-- backup: .ry.orig strays are INFO
+- Report leftover `.ry.orig` files as `INFO`.
 
 ## [7.174.0] - 2026-08-19
 
 ### Changed
 
-- backup: .ry.bak moves to ~/ry-install/backups
+- Keep `.ry.bak` copies in `~/ry-install/backups`, not beside each file.
 
 ## [7.173.0] - 2026-08-19
 
 ### Added
 
-- packages: add cachyos-benchmarker
+- Add the package `cachyos-benchmarker`.
 
 ## [7.171.0] - 2026-08-18
 
 ### Removed
 
-- sysctl: drop vm.swappiness=150
+- Remove the sysctl setting `vm.swappiness=150`.
 
 ### Fixed
 
-- check: mode drift sets drift
+- Count a wrong file mode as drift in `--check`.
 
 ## [7.165.0] - 2026-08-16
 
 ### Added
 
-- verify: check live ext4 opts, .ry.bak and parser complaints
+- Check live ext4 mount options, `.ry.bak` copies and kernel parameters the
+  kernel rejected.
 
 ## [7.164.0] - 2026-08-16
 
 ### Removed
 
-- kernel: drop amd_iommu
+- Remove the kernel parameter `amd_iommu`.
 
 ## [7.163.0] - 2026-08-15
 
 ### Added
 
-- network: set autoconnect-retries-default=0
-- env: expect GSK_RENDERER=ngl
+- Let NetworkManager retry connections without limit
+  (`autoconnect-retries-default=0`).
+- Add the environment variable `GSK_RENDERER=ngl`.
 
 ## [7.162.0] - 2026-08-14
 
 ### Changed
 
-- kernel: land on iommu=pt
+- Set the kernel parameter `iommu=pt`.
 
 ### Removed
 
-- kernel: drop the amdxdna blacklist
+- Stop blacklisting the `amdxdna` module, the driver of the NPU.
 
 ## [7.160.0] - 2026-08-08
 
 ### Removed
 
-- kernel: drop clearcpuid=umip
+- Remove the kernel parameter `clearcpuid=umip`.
 
 ## [7.159.0] - 2026-08-08
 
 ### Added
 
-- configuration: assert the nftables ICMPv6 base accept
+- Accept the basic ICMPv6 types in the nftables ruleset.
 
 ## [7.158.0] - 2026-08-06
 
 ### Changed
 
-- kernel: fsck.mode=force -> auto
-- boot: COMPRESSION_OPTIONS -1 -> -3
+- Change the kernel parameter `fsck.mode` from `force` to `auto`.
+- Change the initramfs `COMPRESSION_OPTIONS` from `-1` to `-3`.
 
 ## [7.157.0] - 2026-08-06
 
 ### Removed
 
-- sysctl: drop both net.core.netdev_budget keys
+- Remove the sysctl settings `net.core.netdev_budget` and
+  `net.core.netdev_budget_usecs`.
 
 ## [7.154.0] - 2026-08-04
 
 ### Changed
 
-- env: PROTON_FSR4_UPGRADE -> FSR4_WATERMARK
+- Replace the environment variable `PROTON_FSR4_UPGRADE` with
+  `FSR4_WATERMARK`.
 
 ## [7.148.0] - 2026-07-31
 
 ### Removed
 
-- dns: drop pinned upstreams, DNSOverTLS= and DNSSEC=; link DNS wins
+- Remove the pinned DNS servers, `DNSOverTLS=` and `DNSSEC=`, so each link
+  uses its own DNS servers.
 
 ## [7.140.0] - 2026-07-26
 
 ### Removed
 
-- boot: drop -T0 from COMPRESSION_OPTIONS
+- Remove `-T0` from the initramfs `COMPRESSION_OPTIONS`.
 
 ## [7.139.0] - 2026-07-26
 
 ### Added
 
-- verify: check every cpufreq policy, non-fallback loader entries and resolved
-  unit state
+- Check every cpufreq policy, all non-fallback boot entries and the
+  `systemd-resolved` unit state.
 
 ## [7.137.0] - 2026-07-25
 
 ### Removed
 
-- configuration: drop the dormant RY_REMOTE_PLAY_PORTS nftables gate
+- Remove the unused `RY_REMOTE_PLAY_PORTS` setting, which could open nftables
+  ports.
 
 ## [7.135.0] - 2026-07-24
 
 ### Added
 
-- check: record 60-ry-* drop-ins, masks not in MASK
+- Log unmanaged `60-ry-` drop-ins and masked units outside `MASK` in
+  `--check`.
 
 ## [7.128.0] - 2026-07-20
 
 ### Changed
 
-- perf: governor and EPP performance
-- perf: GPU DPM level high
+- Set the CPU governor and EPP to `performance` and the GPU DPM level to
+  `high`.
 
 ## [7.125.0] - 2026-07-19
 
 ### Added
 
-- dns: pin upstreams in resolved and NM global-dns
+- Pin the DNS servers in `systemd-resolved` and in the `global-dns` section of
+  NetworkManager.
 
 ## [7.123.0] - 2026-07-19
 
 ### Added
 
-- kernel: add mt7925e.disable_aspm=1
-- sysctl: add kernel.nmi_watchdog=0
+- Add the kernel parameter `mt7925e.disable_aspm=1`.
+- Add the sysctl setting `kernel.nmi_watchdog=0`.
 
 ### Removed
 
-- env: drop VKD3D_CONFIG
+- Remove the environment variable `VKD3D_CONFIG`.
 
 ### Fixed
 
-- env: FSR4_UPGRADE -> PROTON_FSR4_UPGRADE
+- Replace the environment variable `FSR4_UPGRADE` with `PROTON_FSR4_UPGRADE`.
 
 ## [7.118.0] - 2026-07-18
 
 ### Changed
 
-- services: mask ufw instead of removing
+- Mask `ufw.service` instead of removing the `ufw` package.
 
 ## [7.99.1] - 2026-07-10
 
 ### Added
 
-- profile: initial profile for the Beelink GTR9 Pro
-- verify: SHA-256 checksum, installed vs generated bytes
+- Add the first profile for the Beelink GTR9 Pro.
+- Compare installed files with the generated content by SHA256 checksum.
 
-[7.312.0]: https://github.com/ryanmusante/ry-verify/compare/373f440c1b13bb6f45f3b322ec27a4906115c5b5...HEAD
+[Unreleased]: https://github.com/ryanmusante/ry-verify/compare/734bc3ab762d74edefd357aacc3ac568c2a3660d...HEAD
+[7.312.0]: https://github.com/ryanmusante/ry-verify/compare/373f440c1b13bb6f45f3b322ec27a4906115c5b5...734bc3ab762d74edefd357aacc3ac568c2a3660d
 [7.311.0]: https://github.com/ryanmusante/ry-verify/compare/57c98411021caf0a59b699b1b350b20488fec06e...373f440c1b13bb6f45f3b322ec27a4906115c5b5
 [7.310.0]: https://github.com/ryanmusante/ry-verify/compare/39caf4042bb16fd809f4f6ac4b010eb63b87f3b4...57c98411021caf0a59b699b1b350b20488fec06e
 [7.309.0]: https://github.com/ryanmusante/ry-verify/compare/4265ab283916cad8a64c8fcd7faac6b2c4a9f32b...39caf4042bb16fd809f4f6ac4b010eb63b87f3b4
