@@ -3,24 +3,46 @@
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-Versions are MAJOR.MINOR.PATCH. The history before 7.308.0 is condensed. A
-release that was not published on its own has the date and link of the next
-one. Until 7.189.0 this script was part of the ry-install repository, and
-those releases link there.
+Versions are MAJOR.MINOR.PATCH. The history before 7.308.0 is condensed: not
+every release has an entry, and 7.99.1 covers all releases up to it. A release
+that was not published on its own has the date and link of the next one. Until
+7.189.0 this script was part of the ry-install repository, and those releases
+link there.
+
+## [Unreleased]
+
+### Changed
+
+- Document that unified kernel images (UKIs) or `linux-cachyos-eac` alone are
+  not supported.
+- Keep the list of required coreutils programs in the guide only.
+- Make the [guide](README.pdf) a PDF/X-4 file for print, with page numbers in
+  place of links.
+
+### Fixed
+
+- Correct the README and the guide on which options of a mkinitcpio preset
+  override `mkinitcpio.conf`.
+- Correct the README and the guide on what sudo and fish write during a run.
+- Complete the steps for a new boot file.
+- Clarify that exit `10` stands when a later check of the same run fails.
+- Correct older entries of this changelog, and say that not every release has
+  one.
 
 ## [7.313.0] - 2026-12-30
 
 ### Added
 
-- Link the [verification and drift guide](README.pdf) from the README.
-- Add a decision diagram for silent probe results and a table comparing the
-  checks performed by each mode.
+- Add a [verification and drift guide](README.pdf) in place of the PDF copy of
+  the README.
+- Give the guide a decision diagram for silent probe results and a table
+  comparing the checks performed by each mode.
 
 ### Changed
 
 - Accept `:`, `/`, `@`, `+` and `%` in `KERNEL_PARAMS`, as in
   `usbcore.quirks=0bda:8153:k`.
-- Print the reason of a usage error below the help text, where a short
+- Print the reason for a usage error below the help text, where a short
   terminal still shows it.
 - Name `ufw.service` in the firewall posture row, as `ufw` can filter while
   that unit is inactive.
@@ -76,8 +98,8 @@ those releases link there.
 - Report `WARN`, not `FAIL`, when the kernel rejected another value of a
   managed parameter.
 - Say that a rejected parameter can keep its kernel module from loading.
-- Compare with the last of several `KERNEL_PARAMS` tokens for one key, as the
-  kernel does.
+- Judge the live state by the last of several `KERNEL_PARAMS` tokens for one
+  key, the one that the kernel uses.
 - Check the Wi-Fi P2P device of every adapter, not only of the first.
 - Report `WARN` also when a hung `nmcli` ignores the request to end after 5 s.
 - Show `INFO`, not `OK`, for a connected phone or PC whose PipeWire profile is
@@ -85,8 +107,8 @@ those releases link there.
 - Say that ping may be blocked, not that it is, when no live firewall rule
   names IPv4 `echo-request`.
 - Count a udev rule with a malformed value as read, as udev does.
-- Read empty values in `environment.d`, broken section headers and other rare
-  forms as systemd and MangoHud do.
+- Read empty values in `environment.d`, broken section headers and some other
+  rare forms as systemd and MangoHud do.
 - Exit `3` from `--verify` when `awk` or `grep` is missing, and name a missing
   `sudo` in the log of `--check`.
 - Exit `3` when `GPU_DPM_LEVEL` is `perf_determinism`, which this GPU's driver
@@ -116,8 +138,7 @@ those releases link there.
   signal ends it while `LC_ALL` names a missing locale.
 - Color the labels of argument errors, log problems and the closing
   `Log file:` line on a terminal, like those of other messages.
-- Name the CPU governor to set for `amd_pstate=passive` and
-  `amd_pstate=guided`.
+- Document the CPU governor to set for `amd_pstate=passive` and `guided`.
 - Correct the guide on discarded boot entries, the `initrd` an entry needs,
   Ctrl-C under `nohup` and the ownership check of unmanaged drop-ins.
 
@@ -168,8 +189,9 @@ those releases link there.
   ending or a `/boot` symlink to the ESP.
 - Find your session bus without a usable `XDG_RUNTIME_DIR`, as after `su -
   user`.
-- Stop `--verify` from hanging on a FIFO, and report when NetworkManager or
-  the user's systemd does not answer.
+- Stop `--verify` from hanging on a FIFO at `pacman.conf` or at a
+  NetworkManager file that only root can see, and report when NetworkManager
+  or the user's systemd does not answer.
 - Name a lapsed sudo credential in more checks, instead of showing false rows
   or none.
 - Accept module parameters, `SYSCTL_VALUES` and `EPP_PREFERENCE=default` as
@@ -238,7 +260,7 @@ those releases link there.
   breaking a run.
 - Wait at most 5 s for a user manager, PulseAudio or NetworkManager that does
   not answer, then report `WARN`.
-- Stop `--verify` from hanging on a FIFO at `/etc/fstab` or among the
+- Stop `--verify` from hanging on a FIFO at `/etc/fstab` or at more of the
   NetworkManager files.
 - Stop listing linked directories as strays, or package files when only root
   can read `pacman.conf`.
@@ -344,7 +366,7 @@ those releases link there.
 
 ### Added
 
-- Check logind's live `Handle*Key` settings and resolved's live mDNS and
+- Check logind's live `Handle*Key*` settings and resolved's live mDNS and
   LLMNR, with a `WARN` on a difference.
 - Check live Wi-Fi power save against `NM_WIFI_POWERSAVE`, with a `WARN` on a
   difference.
@@ -426,7 +448,7 @@ those releases link there.
 
 ### Fixed
 
-- Exit `3` instead of `10` from `--check` when the sudo cache lapses before
+- Exit `3` instead of `10` from `--check` when the sudo cache lapses while
   the firewall ruleset is read.
 - Name the lapsed sudo cache in the `WARN` when it blocks the read of the
   kernel log or the firewall ruleset.
@@ -563,7 +585,8 @@ those releases link there.
 - Report `FAIL` for a masked unit that is activating or reloading.
 - Report a GPU DPM mismatch as one `FAIL` per card.
 - Report `WARN` when CPU frequency settings cannot be read.
-- Accept every spelling of a boolean module parameter that the kernel accepts.
+- Accept more spellings of a boolean module parameter, such as `on` and
+  `true`.
 
 ## [7.252.0] - 2026-10-19
 
@@ -641,7 +664,7 @@ those releases link there.
 
 - Add the Keychron Q0 HE (`0x3434/0x0b00`) to
   `SDL_GAMECONTROLLER_IGNORE_DEVICES`.
-- Have libinput ignore the Xbox Wireless Controller, set in
+- Have libinput ignore the Xbox Wireless Controller through a rule in
   `99-ry-perf.rules`.
 
 ## [7.247.0] - 2026-10-15
@@ -944,7 +967,8 @@ those releases link there.
 
 ### Added
 
-- Check the live value of every module parameter in `KERNEL_PARAMS`.
+- Check the live value of every module parameter in `KERNEL_PARAMS` that a
+  regular user can read.
 
 ## [7.196.0] - 2026-09-05
 
@@ -956,7 +980,7 @@ those releases link there.
 
 ### Fixed
 
-- Keep `--check` silent whichever startup check fails.
+- Keep `--check` silent when a startup check fails after the options are read.
 
 ## [7.195.1] - 2026-09-01
 
@@ -1187,7 +1211,8 @@ those releases link there.
 - Add the first profile for the Beelink GTR9 Pro.
 - Compare installed files with the generated content by SHA256 checksum.
 
-[7.313.0]: https://github.com/ryanmusante/ry-verify/compare/734bc3ab762d74edefd357aacc3ac568c2a3660d...HEAD
+[Unreleased]: https://github.com/ryanmusante/ry-verify/compare/6f0d97bb2baee9c01e6129270ca36ffbc2d60e65...HEAD
+[7.313.0]: https://github.com/ryanmusante/ry-verify/compare/734bc3ab762d74edefd357aacc3ac568c2a3660d...6f0d97bb2baee9c01e6129270ca36ffbc2d60e65
 [7.312.0]: https://github.com/ryanmusante/ry-verify/compare/373f440c1b13bb6f45f3b322ec27a4906115c5b5...734bc3ab762d74edefd357aacc3ac568c2a3660d
 [7.311.0]: https://github.com/ryanmusante/ry-verify/compare/57c98411021caf0a59b699b1b350b20488fec06e...373f440c1b13bb6f45f3b322ec27a4906115c5b5
 [7.310.0]: https://github.com/ryanmusante/ry-verify/compare/39caf4042bb16fd809f4f6ac4b010eb63b87f3b4...57c98411021caf0a59b699b1b350b20488fec06e
