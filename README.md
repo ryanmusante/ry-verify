@@ -1,6 +1,6 @@
 # ry-verify
 
-**Version 7.312.0** · [Changelog](CHANGELOG.md) · [Verification and drift guide (PDF)](README.pdf)
+**Version 7.313.0** · [Changelog](CHANGELOG.md) · [Verification and drift guide (PDF)](README.pdf)
 
 ry-verify audits the GTR9 Pro CachyOS profile deployed by [ry-install](https://github.com/ryanmusante/ry-install). It regenerates all 18 [managed files](#managed-files) in memory and compares the installed bytes. It also checks the live kernel command line, hardware, modules, sysctl, units, logind, resolved, Wi-Fi, fstab, swap and session state.
 
@@ -38,7 +38,7 @@ sudo -v
 | Hardware | CPU matching `Ryzen AI Max`. On any other CPU, `--verify` warns and continues. `--check` exits `3` unless you set the [hardware override](#environment-overrides). |
 | BIOS | Flat 85 W ceiling and `TjMax = 90 °C`. See [BIOS](#bios). |
 | Privileges | Run as a regular user with sudo rights and cache credentials with `sudo -v`. |
-| Tools | GNU coreutils, `findmnt`, `awk`, `grep`, `find`, `pacman` and `systemctl`. Without `pacman` or `systemctl`, `--verify` warns and skips their checks. |
+| Tools | GNU coreutils, `findmnt`, `awk`, `grep`, `find`, `cmp`, `pacman` and `systemctl`. Without `cmp`, `pacman` or `systemctl`, `--verify` warns and skips their checks. |
 
 **Sudo prompts.** If sudo requires a password and none is cached, `--check` exits `3` without prompting, while `--verify` prompts only when stdin and stderr are both terminals. The run stops if the prompt is unavailable or fails, or if the cache stays empty afterward (`timestamp_timeout=0`). See [Exit Codes](#exit-codes).
 
@@ -54,7 +54,7 @@ The run exits `2` if you combine the modes, add a positional argument or use ry-
 
 Each run that passes argument parsing, other than `--help` and `--version`, writes one JSONL log (`0600`) to `~/ry-install/logs/YYYY-MM-DD/MODE-YYYYMMDD-HHMMSS±ZZZZ-PID.jsonl`, where `MODE` is `verify` or `check`.
 
-Even during a silent probe, fish itself may warn on stderr, for example when it cannot open the starting directory. See section 3 of the [guide](README.pdf).
+Even during a silent probe, fish itself may warn on stderr, for example when it cannot open the starting directory. A `fish_exit` hook in your fish configuration still runs and may print, too. See section 3 of the [guide](README.pdf).
 
 ## Exit Codes
 
@@ -71,7 +71,7 @@ A run started with `SIGHUP` ignored, such as `nohup ./ry-verify.fish > verify.ou
 
 ### Diagnose Exit 3
 
-- **Dependencies.** Check for GNU `find`, `findmnt`, `sudo` and, for `--check`, `systemctl`. GNU coreutils must provide `basename`, `cat`, `chmod`, `cp`, `date`, `dirname`, `env`, `head`, `id`, `mkdir`, `mktemp`, `mv -T`, `readlink`, `rm`, `rmdir`, `seq`, `sha256sum`, `sleep`, `stat`, `tail`, `tee`, `test`, `tr`, `true`, `truncate`, `uname`, `wc` and `timeout` with `--foreground` and `--kill-after`.
+- **Dependencies.** Check for GNU `find`, `findmnt` and `sudo`. `--verify` also needs `awk` and `grep`, and `--check` needs `systemctl`. GNU coreutils must provide `basename`, `cat`, `chmod`, `cp`, `date`, `dirname`, `env`, `head`, `id`, `mkdir`, `mktemp`, `mv -T`, `readlink`, `rm`, `rmdir`, `seq`, `sha256sum`, `sleep`, `stat`, `tail`, `tee`, `test`, `tr`, `true`, `truncate`, `uname`, `wc` and `timeout` with `--foreground` and `--kill-after`.
 - **Startup.** Check the sudo cache, embedded values, `HOME` and the [log tree](#safety-and-reliability). Fish must report a parseable version of at least 3.6, have `regex-easyesc` enabled and have no universal variable named like internal script state.
 - **Silent probe.** `findmnt` must report a well-formed root UUID. The [hardware override](#environment-overrides) bypasses only an unreadable or mismatched CPU model (`EXPECTED_CPU_MATCH`). A generator failure, expired sudo credential, unreadable `/proc/cmdline` or failed unit query before any confirmed drift leaves the probe without a verdict. It exits `3` silently.
 
@@ -105,13 +105,15 @@ A restart or ruleset reload pending in `~/ry-install/pending-apply` counts as dr
 |---|---|
 | Boot configuration | The ESP layout, `loader.conf`, `sdboot-manage.conf`, `/etc/kernel/cmdline`, `mkinitcpio.conf` and the `$BOOT` entries. Also drop-ins in `sdboot-manage.conf.d` or `mkinitcpio.conf.d` and a mkinitcpio preset `_config`, which outrank those files. |
 | System configuration | Settings for resolved, logind, NetworkManager and its dispatcher logging, `iw-regdomain`, Bluetooth, `cpupower-service.conf`, sysctl, udev, modprobe and nftables (`nft -c`). Also unmanaged `60-ry-` drop-ins. |
-| User configuration | `environment.d` (`ENV_VARS`), MangoHud and WirePlumber `bluez5.roles`. Also other WirePlumber config that sets that key or overrides `monitor.bluez.properties`. |
-| Packages | `PKGS_ADD` and `EXPECTED_VULKAN_PKGS` present, `PKGS_DEL` absent. Also `IgnorePkg` and `ParallelDownloads` in `pacman.conf`. |
+| User configuration | `environment.d` (`ENV_VARS`), MangoHud and WirePlumber `bluez5.roles`. Also an `/etc/MangoHud.conf`, which outranks the managed file, and other WirePlumber config that sets `bluez5.roles` or overrides `monitor.bluez.properties`. |
+| Packages | `PKGS_ADD` and `EXPECTED_VULKAN_PKGS` present with complete pacman records, `PKGS_DEL` absent. Also `IgnorePkg` and `ParallelDownloads` in `pacman.conf`. |
 | Services | Mask state of the units in `MASK`. Also admin-scope masks not in `MASK`. |
 | Syntax validation | `mkinitcpio.conf` syntax (`bash -n`) and the presence of its live `HOOKS`, but not their order. |
 | Checksum verification | Installed bytes against generator output, with no symlink at a managed path. Also recovery copies in `~/ry-install/backups/` and stray files beside managed files. |
 
-**Boot entries.** The verifier reads `$BOOT` entries as systemd-boot does. An entry with no `linux`, `uki`, `uki-url` or `efi` line, or with more than one of these kinds, is a `FAIL` because systemd-boot drops it. A `linux` entry needs its kernel and `initrd` files. A non-fallback one must also carry every `KERNEL_PARAMS` token, none overridden by a later unmanaged value, and must not name another root UUID. Each installed kernel needs a `linux` entry, except `linux-cachyos-eac` and kernels whose preset builds a UKI.
+**Boot entries.** The verifier reads `$BOOT` entries as systemd-boot does. An entry with no `linux`, `uki`, `uki-url`, `efi` or, from systemd 263 on, `efi-next-boot` line is a `FAIL` because systemd-boot drops it. So is an entry with more than one of these kinds, which systemd-boot drops from 258 on. A `linux` entry needs its kernel and `initrd` files. A non-fallback one must also carry every `KERNEL_PARAMS` token, none overridden by a later unmanaged value, and must not name another root UUID. Each installed kernel needs a `linux` entry, except `linux-cachyos-eac` and kernels whose preset builds a UKI. The image that entry names must match the one in the kernel's package, apart from a Secure Boot signature, and that package must be complete, including the `modules.dep.bin` that its pacman hooks generate.
+
+**Not read.** Two settings outrank the boot files and get no row. EFI variables set in the systemd-boot menu or with `bootctl` override `default`, `timeout` and `console-mode` in `loader.conf`. A `-c` in a mkinitcpio preset's `_options` replaces `mkinitcpio.conf`, as its `_config` does.
 
 ### Runtime Checks
 
@@ -129,7 +131,7 @@ A restart or ruleset reload pending in `~/ry-install/pending-apply` counts as dr
 
 ## Safety and Reliability
 
-**Read-only operation.** Neither mode takes a lock or writes outside the log tree at `~/ry-install/logs/`. The verifier keeps the log directories at `0700` and writes nothing to `/tmp`. It creates a missing `~/ry-install` with mode `0700` and preserves the mode of an existing one.
+**Read-only operation.** Neither mode takes a lock or writes outside the log tree at `~/ry-install/logs/`. The one exception is an empty `/run/user/UID/gnupg`, which GnuPG creates for `pacman` during `--verify` if it is missing. The verifier keeps the log directories at `0700` and writes nothing to `/tmp`. It creates a missing `~/ry-install` with mode `0700` and preserves the mode of an existing one.
 
 **Log tree.** The verifier exits `3` if `~/ry-install` is group- or world-writable. It also exits `3` if another user owns it, the log directory, a dated directory or a link at one of those paths.
 
@@ -142,13 +144,13 @@ A restart or ruleset reload pending in `~/ry-install/pending-apply` counts as dr
 
 **Array lengths.** Both scripts pin each shared array's length in `_ir_validate_counts`, for example `KERNEL_PARAMS:15`. When you add or drop an element, update the `NAME:<n>` pin in each script that has one. Otherwise that script refuses to run with `NAME count drift` and exits `3`. The accepted-value sets `_RY_DPM_LEVELS`, `_RY_EPP_LEVELS` and `_RY_BLUEZ_ROLES` carry no pin. For a kernel token, see [ry-install's Kernel Parameter Notes](https://github.com/ryanmusante/ry-install#kernel-parameter-notes).
 
-**Managed files.** Each managed file is an element of `SYSTEM_DESTINATIONS` or `USER_DESTINATIONS`. When you add or drop one, update that array's pin and `_RY_MANAGED_FILE_COUNT` in both scripts. They check this total first. A wrong total exits `3` with `_RY_MANAGED_FILE_COUNT drift`. A new file also needs its `_content_*` generator in both scripts. When you drop a file, delete its checks from `ry-verify.fish`. [ry-install's Embedded Values](https://github.com/ryanmusante/ry-install#embedded-values) lists what else `ry-install.fish` needs.
+**Managed files.** Each managed file is an element of `SYSTEM_DESTINATIONS` or `USER_DESTINATIONS`. When you add or drop one, update that array's pin and `_RY_MANAGED_FILE_COUNT` in both scripts. They check this total first. A wrong total exits `3` with `_RY_MANAGED_FILE_COUNT drift`. A new file also needs its `_content_*` generator in both scripts. Keep a new system file below `/etc` or `/boot`, because both scripts read any other path without root. When you drop a file, delete its checks from `ry-verify.fish`. [ry-install's Embedded Values](https://github.com/ryanmusante/ry-install#embedded-values) lists what else `ry-install.fish` needs.
 
 Value lists, package and unit sets and tuning rationale live in [ry-install](https://github.com/ryanmusante/ry-install). The key below exists only in `ry-verify.fish`.
 
 ### Verify-Only Keys
 
-- `EXPECTED_SCALING_DRIVER` = `amd-pstate-epp` — Live scaling driver under `amd_pstate=active`. Set it to `amd-pstate` when `KERNEL_PARAMS` carries `amd_pstate=passive` or `amd_pstate=guided`.
+- `EXPECTED_SCALING_DRIVER` = `amd-pstate-epp` — Live scaling driver under `amd_pstate=active`. Set it to `amd-pstate` when `KERNEL_PARAMS` carries `amd_pstate=passive` or `amd_pstate=guided`. Then also set `CPUPOWER_GOVERNOR` to `schedutil` in both scripts, because `powersave` holds the minimum frequency in these modes.
 
 ## BIOS
 

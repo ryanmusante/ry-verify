@@ -1,15 +1,16 @@
 #!/usr/bin/env fish
-# ry-verify v7.312.0 (2026-12-22) — CachyOS config verifier for the Beelink GTR9 Pro (gfx1151)
+# ry-verify v7.313.0 (2026-12-30) — CachyOS config verifier for the Beelink GTR9 Pro (gfx1151)
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Ryan Musante
-if begin; set -lx LC_ALL C; set -l IFS; set -l fish_read_limit 1073741824; status filename | string match -qr -- '^(-|Standard input|/dev/(stdin|fd/0)|/proc/self/fd/0)$'; or not test -f (builtin printf %s (status filename)); or status stack-trace | string length -q; or not begin; read -l _g1; and read -l _g2; and string match -q -- '# ry-verify v*' "$_g2"; end < (builtin printf %s (status filename)); end; builtin echo "[ERR] ry-verify: must be run as a file, not sourced or piped (use ./ry-verify.fish)" >&2; builtin exit 1; end # status language set (fish 4.3+) outranks LC_ALL: a sourced run's stack trace is never empty, a piped script names no regular file, and a top-level eval names its caller's file, whose line 2 is not this header; line 11's read limit: an inherited one shorter than the path would fail each substitution and let a FIFO through; an empty IFS and printf stand in for string collect --allow-empty, which fish before 3.4 lacks: one word, even an empty one, less a newline the path ends in; builtin: until line 12 a user's function named echo, exit or printf would run in its place
+if begin; set -l IFS; set -l fish_read_limit 1073741824; begin; set -lx LC_ALL C; status filename | string match -qr -- '^(-|Standard input|/dev/(stdin|fd/0)|/proc/self/fd/0)$'; end; or not test -f (builtin printf %s (status filename)); or status stack-trace | string length -q --; or not begin; read -l _g1; and read -l _g2; and string match -q -- '# ry-verify v*' "$_g2"; end < (builtin printf %s (status filename)); end; builtin echo "[ERR] ry-verify: must be run as a file, not sourced or piped (use ./ry-verify.fish)" >&2; builtin exit 1; end # LC_ALL=C for the words Standard input alone: before 4.2, fish would then look for a path it decoded as EUC-JP under other bytes; status language set (fish 4.3+) outranks it: a sourced run's stack trace is never empty, a piped script names no regular file, and a top-level eval names its caller's file, whose line 2 is not this header; line 11's read limit: an inherited one shorter than the path would fail each substitution and let a FIFO through; an empty IFS and printf stand in for string collect --allow-empty, which fish before 3.4 lacks: one word, less a newline the path ends in (none for an empty name, but status filename always prints one); builtin: until line 12 a user's function named echo, exit, or printf would run in its place
 
-# ── HEADER: VERSION + EXIT CODES + PROFILE CONSTANTS ──
-set -g VERSION "7.312.0"; set -g EXIT_OK 0; set -g EXIT_FAIL 1; set -g EXIT_USAGE 2; set -g EXIT_PREFLIGHT 3; set -g EXIT_DRIFT 10
+# ── HEADER: VERSION + EXIT CODES + INHERITED STATE + PROFILE CONSTANTS ──
+set -g VERSION "7.313.0"; set -g EXIT_OK 0; set -g EXIT_FAIL 1; set -g EXIT_USAGE 2; set -g EXIT_PREFLIGHT 3; set -g EXIT_DRIFT 10
 set -g EXIT_GEN_NOFN 11; set -g EXIT_GEN_NOUUID 12; set -g EXIT_GEN_SYSCTL 13; set -g EXIT_GEN_ENVD 14 # internal gen-fail sentinels (fn return only)
 set -g EXIT_AS_MISUSE 250 # internal sentinel (fn return only)
-status job-control none; set -g IFS \n\ \t; set -g fish_read_limit 1073741824 # config.fish job control, IFS or read limit would steer this run
+status job-control none; set -g IFS \n\ \t; set -g fish_read_limit 1073741824 # config.fish job control, IFS, or read limit would steer this run
 builtin functions -e (builtin -n) # so would a user's function or alias named like a builtin (config.fish, autoload): it outranks the builtin, and an exit that detaches tmux ends no run; an erased name is never autoloaded
+for _h in (functions --handlers-type variable | string replace -rf -- '^(?!Event variable$)\S+ (.+)' '$1'); functions -e -- $_h; end; set --erase _h # so would a hook on a variable: a user's on PWD, such as zoxide's, at the cd below, or fish's own on fish_user_paths, which puts a directory back in front of PATH when fish_add_path runs in another shell; string replace -f stands in for string match -g, which fish before 3.4 lacks
 set -l _ry_irx '^_(?:(?:RY|PROG|KCONFIG)_[A-Z0-9_]*|flag_[A-Za-z0-9_]+|CLEANUP_DONE|FOOTER_WRITTEN|INTENDED_EXIT_CODE|TRACKED_TMPFILES|SYS_TMP_DIRS|USR_TMP_DIRS|ROOT_UUID|MY_UID|ORIG_ARGV)$' # internal names, argparse _flag_* included
 for _iv in (set -g -n | string match -r -- $_ry_irx); set --erase -g $_iv; end; set --erase _iv # inherited internal state never steers a run
 set -g QUIET true; set -g MODE bootstrap; set -gu LOG_FILE ""; set -gu LOG_DIR ""; set -gu _RY_HOME_NEW false; set -gu _RY_LOGROOT_NEW false; set -gu _RY_LOGDIR_NEW false # pinned pre-argparse (signal footers); inherited paths never ours
@@ -19,7 +20,7 @@ set -g -- _RY_ARGPARSE_SPEC --exclusive=verify,check h/help v/version verify che
 
 # ── STARTUP SIGNAL STUB (UNTIL _cleanup IS DEFINED) ──
 set -gu _RY_MVPROBE_DIR "" # mv -T probe dir; pinned empty: inherited values are never swept
-set -g _RY_ON_HUP --on-signal HUP; string match -qr '^SigIgn:\s*[0-9a-f]*[13579bdf]$' </proc/self/status; and set _RY_ON_HUP # ignored on entry, as nohup(1) leaves it: a handler would end that for this run and each command it starts
+set -g _RY_ON_HUP --on-signal HUP; test -f /proc/self/status; and string match -qr -- '^SigIgn:\s*[0-9a-f]*[13579bdf]$' </proc/self/status; and set -g _RY_ON_HUP # ignored on entry, as nohup(1) leaves it: a handler would end that for this run and each command it starts; probe first: without /proc fish prints its own error
 function _cleanup_startup --on-signal INT --on-signal TERM $_RY_ON_HUP --on-signal ABRT --description "Startup signal stub until _cleanup is defined: re-raise 128+N, silent" # no handler: fish ends on a SIGINT between commands with exit 0
     set -q -g _CLEANUP_DONE; and test "$_CLEANUP_DONE" = true; and return 0 # a bail in progress keeps its exit code
     set -l _n (string replace -r '^SIG' '' -- "$argv[1]"); set -l _x 130 # stays defined: an unobserved signal cuts it short
@@ -27,7 +28,7 @@ function _cleanup_startup --on-signal INT --on-signal TERM $_RY_ON_HUP --on-sign
     test -n "$_RY_MVPROBE_DIR"; and for _try in 1 2 3 4 5; set -l _ps $_RY_MVPROBE_DIR/.ry-mvprobe.$fish_pid.*; set -q _ps[1]; or break; command rm -f -- $_ps 2>/dev/null; end # a signal can beat the probe's rm; a killed rm is redone
     test -n "$LOG_DIR"; and _ry_rm_log # the claimed, still-empty log
     test -n "$LOG_DIR"; and _ry_rm_new_dirs # startup logs nothing: only its empty dirs go
-    string match -qr '^[A-Z]+$' -- "$_n"; and exec /bin/sh -c "kill -$_n \$\$ 2>/dev/null; exit $_x" # silent in every mode: --check must stay quiet
+    string match -qr '^[A-Z]+$' -- "$_n"; and exec /bin/sh -c "kill -$_n \$\$; exit $_x" 2>/dev/null # silent in every mode: --check must stay quiet
     functions -e _cleanup_startup; exit $_x # fallback: fish exits with the interrupted job's status, not 128+N
 end
 
@@ -39,7 +40,7 @@ function _ry_show_help --description "Display usage information and available op
         "Profile: $PROFILE_DESC" \
         "Paired with ry-install.fish; $_RY_MANAGED_FILE_COUNT embedded configs, no bundled dependencies" \
         "" \
-        "Usage: "(status filename | string collect)" [OPTIONS]" \
+        "Usage: "(string replace -ra -- '[\x00-\x1f\x7f-\x9f\x{f680}-\x{f6ff}]|[^\x{0}-\x{10ffff}]' '?' (status filename | string collect))" [OPTIONS]" \
         "" \
         "Options:" \
         "  (none)                 Same as --verify" \
@@ -95,7 +96,7 @@ for _early_arg in $argv
     end
 end
 set -q _early_arg; and set --erase _early_arg
-set -l _ry_root_silent_check false; set -l _rsc_other_mode false; set -l _rsc_after_dd false # --check stays silent from the first external probe on
+set -l _ry_root_silent_check false; set -l _rsc_other_mode false; set -l _rsc_after_dd false # --check stays silent from the fish version check on
 for _rsc_a in $argv
     if test "$_rsc_after_dd" = true; set _rsc_other_mode true; break; end # positional after --: exit-2 parity
     switch "$_rsc_a"
@@ -104,7 +105,7 @@ for _rsc_a in $argv
         case --check --chec --che --ch --c -check -chec -che -ch -c # argparse abbreviations keep the silent contract
             set _ry_root_silent_check true
         case '*'
-            set _rsc_other_mode true # any other mode, flag or positional: not the silent probe
+            set _rsc_other_mode true # any other mode, flag, or positional: not the silent probe
     end
 end
 set -q _rsc_a; and set --erase _rsc_a
@@ -121,7 +122,7 @@ test "$_fish_parts[1]" -eq 3; and test "$_fish_minor" -ge 6; and set _fish_ok 1
 if test "$_fish_ok" -eq 0; test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] fish 3.6+ required (found: $_fish_ver)" >&2; exit $EXIT_PREFLIGHT; end
 set --erase _fish_ver _fish_parts _fish_minor _fish_ok
 
-# ── PATH HARDENING (BEFORE FIRST EXTERNAL COMMAND: id -u) ──
+# ── PATH HARDENING + SUDO WRAPPER (BEFORE FIRST EXTERNAL COMMAND: ID -u) ──
 set -l _ry_path_new
 for _ry_p in /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin $PATH
     string match -q -- '/*' $_ry_p; or continue # drop empty/relative PATH entries
@@ -164,8 +165,8 @@ function _ry_exit --argument-names code --description "Set bail sentinel and exi
     set -q -g _RY_DO_CLEANUP_OURS; and _do_cleanup # ours only: a probe would autoload a user's
     exit $code # handlers kept: a signal here keeps the exit code
 end
-function _set_exit --argument-names _code --description "Set both _RY_EXIT_CODE and _INTENDED_EXIT_CODE atomically"; set -g _RY_EXIT_CODE $_code; set -g _INTENDED_EXIT_CODE $_code; end
-function _ry_root_usage --description "Root-guard usage error: print msg + help to stderr, exit EXIT_USAGE"; echo "[ERR] $argv" >&2; _ry_show_help >&2; _ry_exit $EXIT_USAGE; end
+function _set_exit --argument-names _code --description "Set both _RY_EXIT_CODE and _INTENDED_EXIT_CODE"; set -g _RY_EXIT_CODE $_code; set -g _INTENDED_EXIT_CODE $_code; end
+function _ry_root_usage --description "Root-guard usage error: print help + msg to stderr, exit EXIT_USAGE"; _ry_show_help >&2; echo "[ERR] $argv" >&2; _ry_exit $EXIT_USAGE; end # msg last: the help alone fills a terminal of 24 rows
 
 # ── ROOT GUARD + COLOR/TTY + FISH FEATURE CHECK + UNIVERSAL-STATE GUARD ──
 if not string match -qr '^\d+$' -- "$_MY_UID"; test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] id -u returned non-numeric value: '$_MY_UID' — cannot determine user identity" >&2; _ry_exit $EXIT_PREFLIGHT; end
@@ -194,22 +195,23 @@ set -l _ry_iu (set -U -n | string match -r -- $_ry_irx); set --erase _ry_irx # s
 if set -q _ry_iu[1]; test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] fish universal variable(s) named like internal state: $_ry_iu — clear with: set --erase -U $_ry_iu" >&2; _ry_exit $EXIT_PREFLIGHT; end
 set --erase _ry_iu
 
-# ── TMP ROOT (PINNED /tmp) + COREUTILS + FINDMNT PROBES ──
+# ── TMP ROOT (PINNED /tmp) + COREUTILS + FINDMNT + AWK + GREP PROBES ──
 set -gx TMPDIR /tmp # pin tmp to /tmp; shadows an inherited or universal TMPDIR
 set -gx SYSTEMD_COLORS 0 # an exported SYSTEMD_COLORS=1 colors a pipe too: systemctl --version and list-unit-files would not parse
+set -g _RY_SELF (string escape -- (string replace -r -- '^(?!.*/)' ./ (status filename | string collect) | string collect)); test -x (status filename | string collect); or set -g _RY_SELF "fish $_RY_SELF" # this script as a printed command names it: as invoked, and with fish where the execute bit is missing; set before the cd below, as the path can be relative
 if not command -q true; or not command -q test; test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] GNU coreutils true(1) and test(1) required (every sudo -n probe runs them)" >&2; _ry_exit $EXIT_PREFLIGHT; end
 if not command -q find; test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] GNU findutils find(1) required (boot-entry, drop-in, and stray enumeration)" >&2; _ry_exit $EXIT_PREFLIGHT; end
-for _h in (functions --handlers-type variable | string match -rg -- '^PWD (.+)'); functions -e -- $_h; end; set --erase _h # a hook of the user's for a change of directory, such as zoxide's, would run on the next line
 builtin cd / # a command such as find fails when it cannot return to the directory it starts in: the user may not enter root's /root, nor root a FUSE mount of the user's own
 if not command find /dev/null -maxdepth 0 -printf '' 2>/dev/null; test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] find(1) lacks -maxdepth/-printf (need GNU findutils; busybox/uutils not supported)" >&2; _ry_exit $EXIT_PREFLIGHT; end
 set -l _cu_missing; for _cu in basename cat chmod cp dirname env head mkdir mktemp mv readlink rm rmdir seq sha256sum sleep tail tee tr truncate uname wc; command -q $_cu; or set -a _cu_missing "$_cu(1)"; end
 if set -q _cu_missing[1]; test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] GNU coreutils $_cu_missing required (used by the JSONL log and the probes)" >&2; _ry_exit $EXIT_PREFLIGHT; end # gated here: fish skips the body of an if not whose command is missing, so the checks below would never fire; install(1) and touch(1) are probed where they run
 set --erase _cu _cu_missing
 if not command -q stat; test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] GNU coreutils stat(1) required (used for mode/owner verification)" >&2; _ry_exit $EXIT_PREFLIGHT; end
-if not command -q date; test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] GNU coreutils date(1) required (used for timestamps in DATE_LABEL, TIMESTAMP, JSONL ts fields)" >&2; _ry_exit $EXIT_PREFLIGHT; end
+if not command -q date; test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] GNU coreutils date(1) required (used for log names and timestamps)" >&2; _ry_exit $EXIT_PREFLIGHT; end
 if not string match -qr '^[+-]\d{4}$' -- (command date '+%z' 2>/dev/null); test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] date(1) lacks %z timezone offset support (need GNU coreutils ≥ 8.x; rejects empty or literal-%z output)" >&2; _ry_exit $EXIT_PREFLIGHT; end
 if not command -q timeout; or not command timeout --foreground --kill-after=1 1 true 2>/dev/null; test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] GNU coreutils timeout(1) with --foreground and --kill-after required (bounds the user-manager, pactl, nmcli, nft, and pacman probes)" >&2; _ry_exit $EXIT_PREFLIGHT; end
 if not command -q findmnt; test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] util-linux findmnt(8) required (root UUID, fstype, and mount-option probes)" >&2; _ry_exit $EXIT_PREFLIGHT; end
+if test "$_RY_ARGV_CHECK_ONLY" != true; and begin; not command -q awk; or not command -q grep; end; echo "[ERR] awk(1) and grep(1) required (configuration, fstab, kernel-log, and module checks)" >&2; _ry_exit $EXIT_PREFLIGHT; end # not in --check: its verdict needs neither
 
 # ── TIMESTAMPS + HOME + LOG_DIR + MV -T PROBE ──
 set -l _ry_now (command env LC_ALL=C date '+%Y-%m-%d|%Y%m%d-%H%M%S%z'); set -l _ry_dt (string split -m1 '|' -- "$_ry_now"); set -g DATE_LABEL $_ry_dt[1]; set -g TIMESTAMP (string join -- '-' $_ry_dt[2] $fish_pid); set --erase _ry_now _ry_dt
@@ -250,9 +252,9 @@ if not test -w "$LOG_DIR"; test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] 
 set -g _RY_MVPROBE_DIR "$LOG_DIR"; set -l _ry_mv_a (command mktemp -p "$LOG_DIR" ".ry-mvprobe.$fish_pid.XXXXXX" 2>/dev/null); set -l _ry_mv_b (command mktemp -p "$LOG_DIR" ".ry-mvprobe.$fish_pid.XXXXXX" 2>/dev/null) # log tree, not /tmp; PID-scoped
 if test -z "$_ry_mv_a"; or test -z "$_ry_mv_b"
     command rm -f -- "$_ry_mv_a" "$_ry_mv_b" 2>/dev/null
-    test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] mktemp(1) failed — cannot allocate probe files for the mv -T capability check (log directory probed writable above; check inode/space limits)" >&2; _ry_exit $EXIT_PREFLIGHT
+    test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] mktemp(1) failed — cannot allocate probe files for the mv -T capability check (the log directory is writable; check inode/space limits)" >&2; _ry_exit $EXIT_PREFLIGHT
 end
-if not command mv -T -- "$_ry_mv_a" "$_ry_mv_b" 2>/dev/null; command rm -f -- "$_ry_mv_a" "$_ry_mv_b" 2>/dev/null; test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] mv(1) lacks -T no-target-directory (need GNU coreutils ≥ 8.x; busybox not supported)" >&2; _ry_exit $EXIT_PREFLIGHT; end
+if not command mv -fT -- "$_ry_mv_a" "$_ry_mv_b" 2>/dev/null; command rm -f -- "$_ry_mv_a" "$_ry_mv_b" 2>/dev/null; test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] mv(1) lacks -T no-target-directory (need GNU coreutils ≥ 8.x; busybox not supported)" >&2; _ry_exit $EXIT_PREFLIGHT; end # -f: under a umask such as 0277 the probe files are read-only, and on a terminal mv would ask, unseen
 command rm -f -- "$_ry_mv_a" "$_ry_mv_b" 2>/dev/null; set --erase _ry_mv_a _ry_mv_b; set -g _RY_MVPROBE_DIR "" # probe done: nothing to sweep
 
 # ── GLOBAL STATE: BOOT/BACKUP TARGETS + AWK FILTERS ──
@@ -313,7 +315,7 @@ function _jsonl_write --description "Append one JSONL line to LOG_FILE, whole or
     else
         printf '%s\n' "$argv[1]" >>"$LOG_FILE" 2>/dev/null
     end; and return 0
-    test (command tail -c 1 -- "$LOG_FILE" 2>/dev/null | command wc -l | string trim --) = 0; and command truncate -c -s -(command tail -n 1 -- "$LOG_FILE" 2>/dev/null | command wc -c | string trim --) -- "$LOG_FILE" 2>/dev/null # a full disk cut the line short: drop that part, or the footer lands on it
+    test (command tail -c 1 -- "$LOG_FILE" 2>/dev/null | command wc -l | string trim -- | string collect --allow-empty) = 0; and command truncate -c -s -(command tail -n 1 -- "$LOG_FILE" 2>/dev/null | command wc -c | string trim --) -- "$LOG_FILE" 2>/dev/null # a full disk cut the line short: drop that part, or the footer lands on it
     return 1
 end
 function _write_footer --argument-names exit_code extra_key --description "Append JSONL footer to LOG_FILE"
@@ -333,7 +335,7 @@ set -g _CLEANUP_DONE false; set -g _RY_SETTLE_DONE false
 # ── CLEANUP ORCHESTRATION: CHILDREN → GLOBALS ──
 function _dc_erase_globals --description "_do_cleanup sub: Erase cached globals"
     set --erase _KCONFIG_DATA _KCONFIG_LOADED _RY_ESP_PATH _RY_BOOT_PATH; set --erase _RY_ESP_TRIED _RY_BOOT_TRIED; set --erase _RY_SYSTEMD_VER _RY_SYSTEMD_VER_TRIED
-    set --erase _RY_PROFILE_USES_WIFI_BACKEND _RY_ESP_FALLBACK _RY_ESP_REFUSED _RY_ESP_VIA _RY_BOOT_VIA _RY_GEN_LACKS; set --erase _RY_SYSCTL_BAD_ENTRIES _RY_ENVD_BAD_ENTRIES _RY_MKI_DUP_WARNED _RY_PAC_STALLED
+    set --erase _RY_PROFILE_USES_WIFI_BACKEND _RY_ESP_FALLBACK _RY_ESP_REFUSED _RY_ESP_VIA _RY_BOOT_VIA _RY_GEN_LACKS; set --erase _RY_SYSCTL_BAD_ENTRIES _RY_ENVD_BAD_ENTRIES _RY_FSTAB_NO_JOURNAL _RY_MKI_DUP_WARNED _RY_PAC_STALLED
 end
 command -q pgrep; and set -g _RY_STARTUP_KIDS (command pgrep -P "$fish_pid" 2>/dev/null) # config.fish and conf.d jobs are the user's: never reaped
 function _dc_own_kids --description "_dc_kill_children sub: Print this run's child PIDs, startup-file jobs excluded"
@@ -343,7 +345,7 @@ function _dc_kill_children --description "_dc_settle sub: Reap child PIDs (TERM 
     command -q pgrep; and command -q kill; or return 0 # only pgrep tells this run's children from startup-file jobs
     set -l _kids (_dc_own_kids); set -q _kids[1]; or return 0 # no children → skip TERM/grace/KILL
     command kill -TERM -- $_kids 2>/dev/null
-    set -l _grace 5 # 0.1s polls
+    set -l _grace 5 # 0.1 s polls
     for _gi in (command seq $_grace)
         set _kids (_dc_own_kids); set -q _kids[1]; or return 0
         command sleep 0.1 </dev/null 2>/dev/null
@@ -387,10 +389,10 @@ function _teardown --argument-names mode --description "Unified cleanup: footer,
             _dc_settle # its records precede the footer
             _write_footer "$_code" ""; _do_cleanup
         case '*'
-            _err "_teardown: unknown mode '$mode'"; return 1
+            _err "BUG: _teardown called with unknown mode '$mode'"; return 1
     end
 end
-function _cleanup --on-signal INT --on-signal TERM $_RY_ON_HUP --on-signal ABRT --description "Signal handler for INT/TERM/HUP/ABRT" # 128+N per signal; no QUIT: fish keeps SIGQUIT at SIG_IGN
+function _cleanup --on-signal INT --on-signal TERM $_RY_ON_HUP --on-signal ABRT --description "Signal handler for INT/TERM/HUP/ABRT" # 128+N per signal; no QUIT: fish keeps SIGQUIT at SIG_IGN, so a handler would never run; a command that dies of it, as from Ctrl-\, ends fish at once, with 131
     test "$_CLEANUP_DONE" = true; and return 0
     set -g _CLEANUP_DONE true; set -l _sig_label SIG$argv[1]; string match -q 'SIG*' -- "$argv[1]"; and set _sig_label "$argv[1]"
     test -z "$argv[1]"; and set _sig_label exit
@@ -411,7 +413,7 @@ function _cleanup --on-signal INT --on-signal TERM $_RY_ON_HUP --on-signal ABRT 
     end
     _teardown signal $_sig_exit
     set -q _RY_HEADER_WRITTEN; or set -q _RY_LOG_WRITTEN; or begin; _ry_rm_log; _ry_rm_new_dirs; end # nothing logged: its empty log and dirs go
-    string match -qr '^[A-Z]+$' -- "$_sig_name"; and exec /bin/sh -c "kill -$_sig_name \$\$ 2>/dev/null; exit $_sig_exit" # fish swallows handler exit status: sh re-raises 128+N
+    string match -qr '^[A-Z]+$' -- "$_sig_name"; and exec /bin/sh -c "kill -$_sig_name \$\$; exit $_sig_exit" 2>/dev/null # fish swallows handler exit status: sh re-raises 128+N; 2>/dev/null: bash also warns of an LC_ALL locale that is not installed
     _ry_erase_handlers; exit $_sig_exit # fallback: fish exits with the interrupted job's status, not 128+N
 end
 functions -e _cleanup_startup # _cleanup now owns INT/TERM/HUP/ABRT
@@ -450,13 +452,13 @@ set -g RESOLVED_MDNS no; set -g RESOLVED_LLMNR no
 set -g NM_DISPATCHER_LOGLEVELMAX notice # drop info-level dispatcher spam, keep notice+
 set -g COUNTRY US
 set -g LOGIND_IGNORE_KEYS HandlePowerKey HandlePowerKeyLongPress HandleSuspendKey HandleSuspendKeyLongPress HandleHibernateKey HandleHibernateKeyLongPress HandleRebootKey HandleRebootKeyLongPress
-set -g NM_WIFI_BACKEND wpa_supplicant; set -g NM_WIFI_POWERSAVE 2; set -g NM_LOG_LEVEL WARN # Wi-Fi PS off: MT7925/mt76 PS in software causes latency spikes
+set -g NM_WIFI_BACKEND wpa_supplicant; set -g NM_WIFI_POWERSAVE 2; set -g NM_LOG_LEVEL WARN # Wi-Fi PS off: MT7925/mt76 PS causes latency spikes
 set -g CPUPOWER_GOVERNOR powersave # CPPC floor at the lowest nonlinear level; EPP performance steers the firmware
 set -g BT_AUTO_ENABLE true; set -g BT_FAST_CONNECTABLE true; set -g BT_RECONNECT_ATTEMPTS 3 # adapter auto-power-on; paired-sink reconnect retries
 set -g WP_BLUEZ_ROLES a2dp_sink a2dp_source bap_sink bap_source # WirePlumber bluez5.roles; no hfp_*/hsp_*: no headset profile
 set -g _RY_BLUEZ_ROLES hsp_hs hsp_ag hfp_hf hfp_ag a2dp_sink a2dp_source bap_sink bap_source bap_bcast_sink bap_bcast_source asha_sink # role names PipeWire parses
 set -g GPU_DPM_LEVEL high # gfx1151 DPM; high pins clocks, gating stays active
-set -g _RY_DPM_LEVELS auto low high manual profile_standard profile_min_sclk profile_min_mclk profile_peak perf_determinism # power_dpm_force_performance_level levels; amdgpu's write parser also takes profile_exit, which only leaves a profile_* level: excluded
+set -g _RY_DPM_LEVELS auto low high manual profile_standard profile_min_sclk profile_min_mclk profile_peak # power_dpm_force_performance_level levels; amdgpu's write parser also takes profile_exit, which only leaves a profile_* level, and perf_determinism, which this APU's driver refuses: excluded
 set -g EPP_PREFERENCE performance; set -g _RY_EPP_LEVELS default performance balance_performance balance_power power # accepted set; udev-pinned per CPU; 7.1-7.2 dynamic_epp blocks it
 set -g EXPECTED_SCALING_DRIVER amd-pstate-epp # scaling_driver under amd_pstate=active
 set -g BLACKLIST_AMDXDNA false # false + iommu=pt enables the NPU
@@ -481,7 +483,7 @@ set -g EXPECTED_SERVICES fstrim.timer NetworkManager.service cpupower.service nf
 set -g EXPECTED_CPU_MATCH "Ryzen AI Max"
 
 # ── RUNTIME INIT: ROOT UUID + ROOT LAYOUT + CACHE PRECOMPUTE ──
-function _ir_resolve_root_uuid --description "Cache root UUID into _ROOT_UUID"
+function _ir_resolve_root_uuid --description "_init_runtime sub: Cache root UUID into _ROOT_UUID"
     set -g _ROOT_UUID; set -l _fm_rc 127 # probe first: fish prints its own not-found error past 2>/dev/null
     command -q findmnt; and begin; set -g _ROOT_UUID (command findmnt -f -no UUID / 2>/dev/null); set _fm_rc $status; end
     set -l _reason "findmnt failed (rc=$_fm_rc)"; test "$_fm_rc" -eq 0; and set _reason "findmnt returned no UUID"; test "$_fm_rc" -eq 127; and set _reason "findmnt absent"
@@ -500,7 +502,7 @@ function _ir_resolve_root_uuid --description "Cache root UUID into _ROOT_UUID"
             _log "ROOT_UUID_UNAVAILABLE: mode=$MODE reason=$_reason — non-fatal for this mode"
     end
 end
-function _ir_warn_root_layout --description "--verify: WARN on a root ry-install refuses: btrfs subvolume, ZFS, device-mapper, md RAID"
+function _ir_warn_root_layout --description "_init_runtime sub: --verify: WARN on a root ry-install refuses: btrfs subvolume, ZFS, device-mapper, md RAID"
     command -q findmnt; or return 0
     set -l _fst (command findmnt -f -no FSTYPE / 2>/dev/null); set -l _fsr (command findmnt -f -no FSROOT / 2>/dev/null)
     set -l _src (command findmnt -f -nvo SOURCE / 2>/dev/null); set -l _dev; set -l _what # -v: no [/subvolume] suffix
@@ -518,7 +520,7 @@ function _ir_warn_root_layout --description "--verify: WARN on a root ry-install
     _warn "Root is $_what — ry-install refuses to deploy on it: the boot configuration rows compare against a cmdline or HOOKS ry-install does not support on this root"
     _log "ROOT_LAYOUT_UNSUPPORTED: fstype=$_fst fsroot=$_fsr source=$_src dev=$_dev"
 end
-function _ir_precompute_caches --description "Precompute the Wi-Fi-backend cache"
+function _ir_precompute_caches --description "_init_runtime sub: Precompute the Wi-Fi-backend cache"
     set -g _RY_PROFILE_USES_WIFI_BACKEND false
     for _d in $SYSTEM_DESTINATIONS
         if string match -q '*nm.conf' -- "$_d"; set -g _RY_PROFILE_USES_WIFI_BACKEND true; break; end
@@ -526,7 +528,7 @@ function _ir_precompute_caches --description "Precompute the Wi-Fi-backend cache
 end
 
 # ── RUNTIME INIT: INVARIANT VALIDATION ──
-function _ir_validate_counts --description "Refuse to run when array counts drift from expected"
+function _ir_validate_counts --description "_init_runtime sub: Refuse to run when array counts drift from expected"
     set -l _expect \
         KERNEL_PARAMS:15 \
         MKINITCPIO_HOOKS:11 \
@@ -551,7 +553,7 @@ function _ir_validate_counts --description "Refuse to run when array counts drif
         if test "$_got" -ne "$_want"; _err_loud "$_name count drift: got=$_got expected=$_want — refusing to run"; _pre_dispatch_exit $EXIT_PREFLIGHT; end
     end
 end
-function _ir_validate_keys --description "Refuse to run on out-of-domain embedded keys and tokens; warn on dual-stack"
+function _ir_validate_keys --description "_init_runtime sub: Refuse to run on out-of-domain embedded keys and tokens; warn on dual-stack"
     for _k in BT_AUTO_ENABLE BT_FAST_CONNECTABLE BLACKLIST_AMDXDNA
         if not contains -- "$$_k" true false; _err_loud "$_k must be true|false (got: "(string escape -- "$$_k")") — refusing to run"; _pre_dispatch_exit $EXIT_PREFLIGHT; end
     end
@@ -561,11 +563,11 @@ function _ir_validate_keys --description "Refuse to run on out-of-domain embedde
     for _k in LOADER_TIMEOUT BT_RECONNECT_ATTEMPTS
         if not string match -qr '^\d+\z' -- "$$_k"; _err_loud "$_k must be a non-negative integer (got: "(string escape -- "$$_k")") — refusing to run"; _pre_dispatch_exit $EXIT_PREFLIGHT; end
     end
-    if not string match -qr '^[0-3]\z' -- "$NM_WIFI_POWERSAVE"; _err_loud "NM_WIFI_POWERSAVE must be 0|1|2|3 (got: "(string escape -- "$NM_WIFI_POWERSAVE")") — refusing to run (NetworkManager wifi.powersave accepts no other value)"; _pre_dispatch_exit $EXIT_PREFLIGHT; end
+    if not string match -qr '^[1-3]\z' -- "$NM_WIFI_POWERSAVE"; _err_loud "NM_WIFI_POWERSAVE must be 1|2|3 (got: "(string escape -- "$NM_WIFI_POWERSAVE")") — refusing to run (NetworkManager.conf accepts no other wifi.powersave value)"; _pre_dispatch_exit $EXIT_PREFLIGHT; end
     if not string match -qr '^[A-Z][A-Z]\z' -- "$COUNTRY"; _err_loud "COUNTRY must be an ISO-3166-1 alpha-2 code (got: "(string escape -- "$COUNTRY")") — refusing to run"; _pre_dispatch_exit $EXIT_PREFLIGHT; end
     if string match -qr '^(AA|Q[M-Z]|X[A-Z]|ZZ)\z' -- "$COUNTRY"; _err_loud "COUNTRY '$COUNTRY' is in the ISO-3166-1 user-assigned/reserved range (AA, QM-QZ, XA-XZ, ZZ) — not a real country code; would silently fall back to world regdomain; refusing to run"; _pre_dispatch_exit $EXIT_PREFLIGHT; end
-    if not contains -- "$GPU_DPM_LEVEL" $_RY_DPM_LEVELS; _err_loud "GPU_DPM_LEVEL must be one of "(string join '|' -- $_RY_DPM_LEVELS)" (got: "(string escape -- "$GPU_DPM_LEVEL")") — refusing to run"; _pre_dispatch_exit $EXIT_PREFLIGHT; end # value is interpolated unquoted into udev ATTR
-    if not contains -- "$EPP_PREFERENCE" $_RY_EPP_LEVELS; _err_loud "EPP_PREFERENCE must be one of "(string join '|' -- $_RY_EPP_LEVELS)" (got: "(string escape -- "$EPP_PREFERENCE")") — refusing to run"; _pre_dispatch_exit $EXIT_PREFLIGHT; end # value is interpolated unquoted into udev ATTR
+    if not contains -- "$GPU_DPM_LEVEL" $_RY_DPM_LEVELS; _err_loud "GPU_DPM_LEVEL must be one of "(string join '|' -- $_RY_DPM_LEVELS)" (got: "(string escape -- "$GPU_DPM_LEVEL")") — refusing to run"; _pre_dispatch_exit $EXIT_PREFLIGHT; end # value is interpolated unescaped into udev ATTR
+    if not contains -- "$EPP_PREFERENCE" $_RY_EPP_LEVELS; _err_loud "EPP_PREFERENCE must be one of "(string join '|' -- $_RY_EPP_LEVELS)" (got: "(string escape -- "$EPP_PREFERENCE")") — refusing to run"; _pre_dispatch_exit $EXIT_PREFLIGHT; end # value is interpolated unescaped into udev ATTR
     for _r in $WP_BLUEZ_ROLES # spliced unquoted into SPA-JSON
         if not contains -- "$_r" $_RY_BLUEZ_ROLES; _err_loud "WP_BLUEZ_ROLES entries must be among "(string join '|' -- $_RY_BLUEZ_ROLES)" (got: "(string escape -- "$_r")") — refusing to run"; _pre_dispatch_exit $EXIT_PREFLIGHT; end
     end
@@ -588,7 +590,7 @@ function _ir_validate_keys --description "Refuse to run on out-of-domain embedde
     for _k in SYSCTL_VALUES ENV_VARS # each entry is one drop-in line and a ry-verify row label: the generators refuse a control character, and a label would show it as ?
         for _e in $$_k; string match -qr -- '[\x00-\x1f\x7f]' "$_e"; or continue; _err_loud "$_k entries must hold no control character (got: "(string escape -- "$_e" | string replace -ra -- '[\x00-\x1f\x7f-\x9f\x{f680}-\x{f6ff}]|[^\x{0}-\x{10ffff}]' '?')") — refusing to run"; _pre_dispatch_exit $EXIT_PREFLIGHT; end
     end
-    for _ev in $ENV_VARS # environment.d drops an empty value or one with a byte that is not UTF-8 or a noncharacter such as U+FFFE, and trims, unquotes, unescapes and expands a value: ry-verify compares it as written
+    for _ev in $ENV_VARS # environment.d drops an empty value, and one with a byte that is not UTF-8 or a noncharacter such as U+FFFE (before systemd 263 every variable with it), and trims, unquotes, unescapes, and expands a value: ry-verify compares it as written
         if string match -qr -- '^[^=]*=(\s|\z)|["\x27\\\\$]|\s\z|\p{NChar}|[\x{f680}-\x{f6ff}]|[^\x{0}-\x{10ffff}]' "$_ev"; _err_loud "ENV_VARS entries need a value with no quote, backslash, \$, leading or trailing blank, noncharacter, non-UTF-8 byte, or private-use character that fish reads as such (got: "(string escape -- "$_ev" | string replace -ra -- '[\x00-\x1f\x7f-\x9f\x{f680}-\x{f6ff}]|[^\x{0}-\x{10ffff}]' '?')") — refusing to run"; _pre_dispatch_exit $EXIT_PREFLIGHT; end
     end
     set -l _scalar_metachar_re '[\s"`$;\\\\&|<>(){}*?\x27~!#]' # shell metachar class for scalars written to boot configs
@@ -599,13 +601,13 @@ function _ir_validate_keys --description "Refuse to run on out-of-domain embedde
         if not string match -qr -- '^-?[A-Za-z0-9]+\z' "$_co"; _err_loud "MKINITCPIO_COMPRESSION_OPTIONS token invalid: "(string escape -- "$_co")" — refusing to run (spliced into a shell-sourced array literal)"; _pre_dispatch_exit $EXIT_PREFLIGHT; end
     end
     for _kp in $KERNEL_PARAMS # spliced into boot configs; charset excludes shell metachars
-        if not string match -qr -- '^[A-Za-z0-9._,=-]+\z' "$_kp"; _err_loud "KERNEL_PARAMS token invalid: "(string escape -- "$_kp")" — refusing to run (spliced into a shell-sourced boot config and the kernel cmdline)"; _pre_dispatch_exit $EXIT_PREFLIGHT; end
+        if not string match -qr -- '^[A-Za-z0-9._,=:/@+%-]+\z' "$_kp"; _err_loud "KERNEL_PARAMS token invalid: "(string escape -- "$_kp")" — refusing to run (spliced into a shell-sourced boot config and the kernel cmdline)"; _pre_dispatch_exit $EXIT_PREFLIGHT; end
     end
     for _mt in $MKINITCPIO_MODULES $MKINITCPIO_HOOKS # plain names (no ? marker): presence checks take them literally
         if not string match -qr -- '^[A-Za-z0-9_-]+\z' "$_mt"; _err_loud "MKINITCPIO_MODULES/HOOKS token invalid: "(string escape -- "$_mt")" — refusing to run (plain names only; spliced into a shell-sourced array literal)"; _pre_dispatch_exit $EXIT_PREFLIGHT; end
     end
 end
-function _ir_validate_sets --description "Refuse to run when add and remove sets contradict each other"
+function _ir_validate_sets --description "_init_runtime sub: Refuse to run when add and remove sets contradict each other"
     for _p in $PKGS_ADD # phase 2 installs, phase 4 -Rns removes: verify would assert both
         if contains -- "$_p" $PKGS_DEL; _err_loud (string escape -- "$_p")" is in both PKGS_ADD and PKGS_DEL — phase 4 would remove what phase 2 installed; refusing to run"; _pre_dispatch_exit $EXIT_PREFLIGHT; end
     end
@@ -633,7 +635,7 @@ function _init_runtime --description "Cache root UUID + root-layout warn (--veri
             else
                 _err_loud "Hardware check: CPU model unreadable from /proc/cpuinfo (no 'model name' field) — refusing to run"
                 _err_loud_cont "  Checking gfx1151/Strix Halo expectations without CPU validation reports meaningless drift"
-                _err_loud_cont "  Override (at your risk): RY_INSTALL_SKIP_HARDWARE_CHECK=1 "(string escape -- (string replace -r -- '^(?!.*/)' ./ (status filename | string collect) | string collect))" --check"
+                _err_loud_cont "  Override (at your risk): RY_INSTALL_SKIP_HARDWARE_CHECK=1 $_RY_SELF --check"
                 _log "HARDWARE_MODEL_UNREADABLE_REFUSED: /proc/cpuinfo missing 'model name'"; _pre_dispatch_exit $EXIT_PREFLIGHT
             end
         else if not string match -q -i -- "*$EXPECTED_CPU_MATCH*" "$_cpu_model"
@@ -644,9 +646,9 @@ function _init_runtime --description "Cache root UUID + root-layout warn (--veri
                 _warn "Hardware mismatch: expected $EXPECTED_CPU_MATCH, detected: $_cpu_model — verify continues; deploy would refuse"
                 _log "HARDWARE_MISMATCH_VERIFY: expected=$EXPECTED_CPU_MATCH detected=$_cpu_model"
             else
-                _err_loud "Hardware mismatch: profile $PROFILE_NAME expects $EXPECTED_CPU_MATCH, detected: $_cpu_model"
+                _err_loud "Hardware mismatch: profile $PROFILE_NAME expects $EXPECTED_CPU_MATCH, detected: $_cpu_model — refusing to run"
                 _err_loud_cont "  Checking gfx1151/Strix Halo expectations on a non-matching CPU reports meaningless drift"
-                _err_loud_cont "  Override (at your risk): RY_INSTALL_SKIP_HARDWARE_CHECK=1 "(string escape -- (string replace -r -- '^(?!.*/)' ./ (status filename | string collect) | string collect))" --check"
+                _err_loud_cont "  Override (at your risk): RY_INSTALL_SKIP_HARDWARE_CHECK=1 $_RY_SELF --check"
                 _log "HARDWARE_MISMATCH_REFUSED: expected=$EXPECTED_CPU_MATCH detected=$_cpu_model"; _pre_dispatch_exit $EXIT_PREFLIGHT
             end
         else
@@ -836,13 +838,13 @@ function _ensure_sudo_cached --description "Cache sudo credential once before re
     if not command -q sudo; _err "sudo credential cache failed: sudo not found"; _log "SUDO_CACHE_FAIL: sudo not found"; return 1; end
     if sudo -n true 2>/dev/null; _log "SUDO_CACHE_OK"; return 0; end # as every later call runs: -v asks for a password unless all of the user's sudoers entries are NOPASSWD (verifypw=all)
     set -l _sudo_err (sudo -n -v 2>&1 >/dev/null) # stderr kept in memory, no tmpfile; set keeps the cmdsub status
-    set -l _rc $status; set -l _asked false
+    set -l _rc $status; set -l _asked false; set -l _refusal '^sudo: (?!.*/etc/sudo(?:ers)?\.).*' # sudo's own refusal: the lecture or a line about sudo.conf or an included sudoers file can come before it
     if test "$_rc" -ne 0
         if test -t 0; and test -t 2
             set _sudo_err (sudo -v 2>&1 >/dev/null) # replaces stale stderr; the prompt goes to /dev/tty
             set _rc $status; set _asked true
         else
-            set -l _nt "stdin/stderr is not a TTY — pre-cache via 'sudo -v' before running"; test -n "$_sudo_err[1]"; and set _nt "$_nt ($_sudo_err[1])"; set -p _sudo_err $_nt # the one ERR below names it, with sudo's own refusal
+            set -l _nt "stdin/stderr is not a TTY — pre-cache via 'sudo -v' before running"; set _sudo_err (string match -r -- $_refusal $_sudo_err) $_sudo_err; test -n "$_sudo_err[1]"; and set _nt "$_nt ($_sudo_err[1])"; set _sudo_err $_nt # the one ERR below names it, with sudo's own refusal
             _log "SUDO_CACHE_NONINTERACTIVE: stdin or stderr is not a tty — refusing to run sudo -v interactively"
         end
     end
@@ -855,7 +857,7 @@ function _ensure_sudo_cached --description "Cache sudo credential once before re
         end
     end
     if test "$_rc" -ne 0
-        set -l _reason $_sudo_err[1]; _log "SUDO_CACHE_FAIL: $_reason"
+        set -l _reason (string match -r -- $_refusal $_sudo_err) $_sudo_err; set _reason $_reason[1]; _log "SUDO_CACHE_FAIL: $_reason"
         if test -n "$_reason"
             _err "sudo credential cache failed: $_reason"
         else
@@ -890,7 +892,7 @@ end
 function _ry_bak_path --argument-names dst --description "Slash-encoded .ry.bak path for dst under _RY_BACKUP_DIR"; string join '' -- "$_RY_BACKUP_DIR/" (string replace -a / _ -- "$dst") "$_RY_BACKUP_SUFFIX"; end
 
 # ── FILESYSTEM PROBES (SYMLINK, SYSTEM-DST, BYTE READ, BYTE COUNT) ──
-function _is_symlink --argument-names path use_sudo --description "Sudo-aware test -L (rc 0/1/2 = symlink/not/sudo-lapse)"
+function _is_symlink --argument-names path use_sudo --description "Sudo-aware test -L (rc 0/1/2 = symlink/not/sudo lapse)"
     if test "$use_sudo" = true
         sudo -n true 2>/dev/null; or return 2
         sudo -n test -L "$path" 2>/dev/null
@@ -918,7 +920,7 @@ function _installed_bytes --argument-names dst --description "Raw bytes of insta
 end
 function _installed_size_is --argument-names dst bytes --description "True when dst's size (stat -L) equals the byte length of the bytes argument"
     set -l _su false; _is_system_dst "$dst"; and set _su true; set -l _sz (_as $_su stat -L -c '%s' -- "$dst" 2>/dev/null)
-    test -n "$_sz"; and test "$_sz" = (printf '%s' "$bytes" | command wc -c | string trim --)
+    test -n "$_sz"; and test "$_sz" = (string escape --style=url -- "$bytes" | string replace -ra -- '%..' x | string length --) # url style: one character or one %XX per byte; not wc, which a small stack limit kills: no count would read as another size
 end
 
 # ── JSON ESCAPE ──
@@ -931,7 +933,7 @@ function _json_str --description "Escape a string for safe JSON embedding (RFC 8
     set s (string replace -ar -- '"' '\\\\"' "$s" | string collect); set s (string replace -ar -- '\n' '\\\\n' "$s" | string collect)
     set s (string replace -ar -- '\r' '\\\\r' "$s" | string collect); set s (string replace -ar -- '\t' '\\\\t' "$s" | string collect)
     set s (string replace -ar -- '\x08' '\\\\b' "$s" | string collect); set s (string replace -ar -- '\f' '\\\\f' "$s" | string collect)
-    for _hex in 01 02 03 04 05 06 07 0b 0e 0f 10 11 12 13 14 15 16 17 18 19 1a 1b 1c 1d 1e 1f 7f; set s (string replace -ar -- '\x'$_hex '\\\\u00'$_hex "$s" | string collect); end # NUL omitted: fish strings cannot hold NUL
+    for _hex in 01 02 03 04 05 06 07 0b 0e 0f 10 11 12 13 14 15 16 17 18 19 1a 1b 1c 1d 1e 1f 7f; set s (string replace -ar -- '\x'$_hex '\\\\u00'$_hex "$s" | string collect); end # NUL omitted: set ends a value at its first NUL
     set s (string replace -ar -- '[\x{f680}-\x{f6ff}]|[^\x{0}-\x{10ffff}]' \uFFFD "$s" | string collect) # a raw non-UTF-8 byte, or fish 3's code point past U+10FFFF: U+FFFD keeps the line UTF-8
     printf '%s' (string replace -r -- 'x$' '' "$s") # drop the sentinel
     return 0
@@ -942,7 +944,7 @@ function _log_section --argument-names name --description "Emit a section bounda
 function _log --description "Append a timestamped JSONL line to LOG_FILE"
     set -q _RY_LOG_WRITE_FAIL; and test "$_RY_LOG_WRITE_FAIL" = true; and return 0
     test -n "$LOG_FILE"; or return 0 # skip when LOG_FILE unset
-    set -q _RY_LOG_SUPPRESS_CREATE; and test "$_RY_LOG_SUPPRESS_CREATE" = true; and not test -f "$LOG_FILE"; and return 0 # skip lazy-create post-cleanup
+    set -q _RY_LOG_SUPPRESS_CREATE; and test "$_RY_LOG_SUPPRESS_CREATE" = true; and not test -f "$LOG_FILE"; and return 0 # no lazy create before the header or after cleanup
     if not test -f "$LOG_FILE"
         set -l _prev_umask 022; set -q umask; and set _prev_umask $umask; set -g umask 0177; command -q install; and command install -m 0600 -- /dev/null "$LOG_FILE" 2>/dev/null
         set -l _create_rc $status; set -g umask $_prev_umask
@@ -955,12 +957,13 @@ function _log --description "Append a timestamped JSONL line to LOG_FILE"
 end
 function _output_broken --description "Mark stderr gone after a failed write; log it once"
     set -q _RY_OUTPUT_BROKEN; and return 0; set -g _RY_OUTPUT_BROKEN true
-    set -q _RY_HEADER_WRITTEN; and _log "STDERR_WRITE_FAIL: stderr consumer gone; continuing with JSONL log only"; return 0
+    set -q _RY_HEADER_WRITTEN; or set -ga _RY_PERM_FIX_NOTICES "STDERR_WRITE_FAIL: stderr consumer gone; continuing with JSONL log only" # logged behind the header
+    set -q _RY_HEADER_WRITTEN; and not set -q _FOOTER_WRITTEN; and _log "STDERR_WRITE_FAIL: stderr consumer gone; continuing with JSONL log only"; return 0
 end
 function _tty_str --description "_msg_print and _echo sub: Join a message's words; a control byte in a name or value prints as ?"
     set -l _re '[\x00-\x08\x0a-\x1f\x7f-\x9f\x{f680}-\x{f6ff}]|[^\x{0}-\x{10ffff}]' # a tab stays: the fstab rows quote a line
     string match -qr -- $_re —; and set _re '[\x00-\x08\x0a-\x1f\x7f]' # a locale that is not UTF-8, before fish 4.2: this script's own dashes are raw bytes too
-    string join -- " " $argv | string replace -ra -- $_re '?'
+    string replace -ra -- $_re '?' "$argv" # quoted, not piped: a pipe splits at a newline before the pattern sees it
 end
 function _msg_print --argument-names level --description "Internal: leveled message to stderr"
     set -l _force false
@@ -1157,7 +1160,7 @@ f = 1; if (C || !match(s, /^[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?[+]?=/)) { if (!wo
 k = substr(s, 1, RLENGTH - 1); s = substr(s, RLENGTH + 1); a = sub(/[+]$/, "", k); m = 0; if (c = s ~ /^\(/) { for (s = substr(s, 2);; v[++m] = w) { sub(/^([ \t\n]|\\\\\n|#[^\n]*)+/, "", s); if (!word()) break }; z = s !~ /^\)/; s = substr(s, 2); if (word()) z = 1 } else { word(); v[1] = w; z = s ~ /^\(/ }
 if (!P || X || k != K && index(k, K "[") != 1) continue; if (!t) { t = 1; Y = y }; if (k != K) { b = 1; y = "a"; continue }; if (z) { c = 0; v[1] = "(" }; if (!a) { n++; if (c || y != "a") y = N = b = 0 }
 if (c) { y = "a"; for (i = 1; i <= m; i++) V[++N] = v[i] } else if (a && y == "a" && N) b = 1; else { V[1] = (a && N ? V[1] : "") v[1]; if (!N) N = 1; if (!y) y = "s" }; if (z) b = 1 }
-if (b) print -1; else if (f) { print n + 0; if (y) { print y; for (i = 1; i <= N; i++) { gsub(/\n/, "\001", V[i]); print V[i] } } } }' 2>/dev/null # ex(): the length of the $(...), ${...}, `...`, or "..." that s opens with, or of the (...) of an extglob pattern (g: # is no comment there); 0: it never closes, and none is looked for behind that. word(): the next word, unquoted, with what bash expands as its text between \002 and \003. E: what ends a here-document. A line is read to its end while only assignments come, as one behind a command can hang on a condition. -1: a word glued to an array, += of a string to one, one entry set alone, or an assignment bash makes for a single command, on a pipe, or in the background. A line end inside a value: \001
+if (b) print -1; else if (f) { print n + 0; if (y) { print y; for (i = 1; i <= N; i++) { gsub(/\n/, "\001", V[i]); print V[i] } } } }' 2>/dev/null # ex(): the length of the $(...), ${...}, `...`, or "..." that s opens with, or of the (...) of an extglob pattern (g: # is no comment there); 0: it never closes, and none is looked for behind that. word(): the next word, unquoted, with a $x, ${...}, $(...), or `...` as its text between \002 and \003; left as typed, though bash expands them: a ~, $[...], the escapes in $'...', and, in an array, a brace list, [n]=, or a file name pattern. E: what ends a here-document. A line is read to its end while only assignments come, as one behind a command can hang on a condition. -1: a word glued to an array, += of a string to one, one entry set alone, or an assignment bash makes for a single command, on a pipe, or in the background. A line end inside a value: \001
     return $pipestatus[1]
 end
 function _chk_grep --argument-names file pattern label match cmt sec --description "Check a file for a token: a line, a word, or a key's value as its parser reads it"
@@ -1174,20 +1177,20 @@ function _chk_grep --argument-names file pattern label match cmt sec --descripti
     set -l _cg_awk '{ sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, "") } /^#/ { next } NF { print; f=1 } END { exit f ? 0 : 1 }' # whole-line # comments only; exit 1 = no content line
     set -l _cg_nul '{ sub(/\0.*/, "") } ' # what a NUL ends: here its line, as for a reader of C strings (GKeyFile, libkmod)
     set -l _cg_eol 'RS=\n\r?\0?|\r\n?\0?|\0' # systemd's read_line: LF, CR, and NUL each end a line; LF and CR side by side, and a NUL behind them, end one
-    set -l _cg_av # awk: S=sep C=join Q|D=quote K=sysctl G|P=bare W=section
+    set -l _cg_av # awk: S=sep C=join Q|D=quote E=no empty value K=sysctl G|P=bare W=section
     switch "$match"
-        case kv; set _cg_av -v S== -v G=1; test "$cmt" = hash; or set -a _cg_av -v P=1 # G: MangoHud keeps a bare key; P: what GKeyFile rejects fails
-        case sd; set _cg_av -v S== -v C=1 -v $_cg_eol # systemd: a trailing \ joins over comments
-        case env; set _cg_av -v S== -v Q=1; set _cg_nul '/\0/ { e = 2; exit } ' # EnvironmentFile=, environment.d: quotes unwrap; one NUL and systemd reads none of the file
-        case sysctl; set _cg_av -v S== -v K=1 -v $_cg_eol # sysctl.d: a - prefix, / separators
-        case ws; _resolve_systemd_ver; set _cg_av -v 'S= ' -v D=1; test "$_RY_SYSTEMD_VER" -ge 260 2>/dev/null; and set -a _cg_av -v Q=1 # sd-boot strips double quotes, single ones from 260 on
+        case kv; set _cg_av -v S== -v G=1; test "$cmt" = hash; or set -a _cg_av -v P=1 # G: MangoHud keeps a bare key, as k=1; P: what GKeyFile rejects fails
+        case sd; set _cg_av -v S== -v C=1 -v $_cg_eol # systemd: a trailing \ joins over comments, a section header that 261 and later refuse ends the reading; left out, among other rare forms: a line that is not UTF-8 ends it too
+        case env; set _cg_av -v S== -v Q=1; string match -q -- '*/environment.d/*' "$file"; and set -a _cg_av -v E=1; set _cg_nul '/\0/ { e = 2; exit } ' # EnvironmentFile=, environment.d: quotes unwrap; one NUL and systemd reads none of the file; E: environment.d skips a key without a value; left out, among other rare forms: \x for x outside quotes, a quote never closed, and a blank in front of a \ that joins nothing
+        case sysctl; set _cg_av -v S== -v K=1 -v $_cg_eol # sysctl.d: a - prefix, / separators, also doubled, in front, and at the end; left out, among other rare forms: the same with dots, and a . between slashes
+        case ws; _resolve_systemd_ver; set _cg_av -v 'S= ' -v D=1; test "$_RY_SYSTEMD_VER" -ge 260 2>/dev/null; and set -a _cg_av -v Q=1 # systemd-boot strips double quotes, from 260 on single ones too (257.11, 258.4, and 259.1 already did, which the major version does not tell)
             set _cg_nul 'z { exit } { z = sub(/\0.*/, "") } ' # and its text ends at the first NUL
     end
     set -q _cg_av[1]; and set -a _cg_av -v "W=$sec"; and set _cg_awk '{ sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, "") } /^#/ { next }
 P && NF { if ($0 ~ /^\[/) { if ($0 ~ /^\[[^][[:cntrl:]]+\]$/) g = 1; else { e = 1; exit } } else if (!g || $0 !~ /^[^]=[]*[^]=[ ](\[[[:alnum:]_.@-]*\])?[[:space:]]*=/) { e = 1; exit } }
-W != "" && /^\[.*\]$/ { s = $0; f = 1; next }
-NF { f=1; if (W != "" && s != "[" W "]") next; i=(S == "=" ? index($0, "=") : match($0, /[[:space:]]/)); k=(i ? substr($0, 1, i-1) : $0); v=(i ? substr($0, i+1) : ""); sub(/[[:space:]]+$/, "", k); sub(/^[[:space:]]+/, "", v); if (Q && v ~ /^(".*"|\047.*\047)$/ || D && v ~ /^".*"$/) v = substr(v, 2, length(v) - 2); if (K)
-{ d = sub(/^-/, "", k); if (k ~ /^[^.]*\//) { gsub(/\./, "\001", k); gsub(/\//, ".", k); gsub(/\001/, "/", k) } }; if (i || G || (K && d)) a[s SUBSEP k]=(i ? k S v : k) } END { if (e) exit e + 2; for (x in a) print a[x]; exit f ? 0 : 1 }' # per section, each key's last assignment wins
+C && /^\[/ && !/^\[[^[*?"\047\\\\[:cntrl:]]+\]$/ { f = 1; exit } W != "" && /^\[.*\]$/ { s = $0; f = 1; next }
+NF { f=1; if (W != "" && s != "[" W "]") next; i=(S == "=" ? index($0, "=") : match($0, /[[:space:]]/)); k=(i ? substr($0, 1, i-1) : $0); v=(i ? substr($0, i+1) : ""); sub(/[[:space:]]+$/, "", k); sub(/^[[:space:]]+/, "", v); if (Q && v ~ /^(".*"|\047.*\047)$/ || D && v ~ /^".*"$/) v = substr(v, 2, length(v) - 2); if (E && v == "") next; if (K)
+{ d = sub(/^-[[:space:]]*/, "", k); if (k ~ /^[^.]*\//) { gsub(/^\/+|\/+$/, "", k); gsub(/\./, "\001", k); gsub(/\/+/, ".", k); gsub(/\001/, "/", k) } }; if (i || G || (K && d)) a[s SUBSEP k]=(i ? k S v (G && !P && v == "1" ? "\n" k : "") : k) } END { if (e) exit e + 2; for (x in a) print a[x]; exit f ? 0 : 1 }' # per section, each key's last assignment wins
     if test "$cmt" = inline; or begin; not contains -- "$match" line kv sd env sysctl ws; and test "$cmt" != udev; end; set _cg_awk '{ sub(/[[:space:]]+#.*$/, "") } '$_cg_awk; end # word checks, nft: a trailing # comment too
     test "$cmt" = hash; and set _cg_nul; and set _cg_awk '{ sub(/#.*$/, ""); if (match($0, /=[^\0]*/)) $0 = substr($0, 1, RSTART + RLENGTH - 1) } '$_cg_awk # MangoHud: a # anywhere starts a comment; a NUL ends a value, but a key with one is unknown
     test "$cmt" = udev; and set _cg_av -v "X= $sec " -v $_cg_eol; and set _cg_awk '{ l = " " FNR " "; if ($0 !~ /^[[:space:]]*#/) while (/\\\\$/ && (getline n) > 0) { if (n ~ /^[[:space:]]*#/) continue; sub(/^[[:space:]]+/, "", n); $0 = substr($0, 1, length($0) - 1) n }
@@ -1196,7 +1199,7 @@ if (!match(t, /^(ei|ie|e)"([^"\\\\]|\\\\.)*"/) && !match(t, /^i?"([^"\\\\]|\\\\+
 if (t != "" || index(X, l)) { f = f || $0 ~ /^[[:space:]]*[^[:space:]#]/; next } } '$_cg_awk # udev joins \ lines, then drops a rule it cannot parse; sec: line numbers of the rules udevadm says it ignores
     set _cg_awk "$_cg_nul$_cg_awk"
     contains -- "$match" sd env; and set _cg_awk '{ while ($0 !~ /^[[:space:]]*[#;]/) { t = $0
-q = !C && match(t, /^[^=]*=([[:space:]]|"([^"\\\\]|\\\\.)*"|\047[^\047]*\047)*/) ? substr(t, RLENGTH + 1, 1) : ""; j = q != "\047" && match(t, /\\\\+$/) && RLENGTH % 2; if (!j && q !~ /["\047]/ || (getline n) <= 0) break
+q = !C && match(t, /^[^=]*=([[:space:]]|"([^"\\\\]|\\\\.)*"|\047[^\047]*\047)*/) ? substr(t, RLENGTH + 1, 1) : ""; j = q != "\047" && match(t, /\\\\+$/) && RLENGTH % 2; if (!j && q !~ /["\047]/) break; if ((getline n) <= 0) { if (j && (C || t !~ /[[:space:]]\\\\$/)) sub(/\\\\$/, ""); break }
 if (C && n ~ /^[[:space:]]*[#;]/) continue; $0 = (j ? substr(t, 1, length(t) - 1) : t "\001") (C ? " " : "") n } } '$_cg_awk # an odd run of trailing \ joins the next line, unless in a comment or '...'; env: so does an open quote, its newline kept as \001
     _as $use_sudo env LC_ALL=C awk $_cg_av "$_cg_awk" "$file" 2>/dev/null | command grep $_grep_flags -- "$pattern" >/dev/null 2>/dev/null; set -l _ps $pipestatus # LC_ALL=C: in a UTF-8 locale . and [^x] stop at a byte that is not UTF-8
     _cg_grade "$label" "$pattern" $use_sudo "$_ps[1]" "$_ps[2]"
@@ -1213,7 +1216,7 @@ function _cg_grade --argument-names label pattern use_sudo s1 g --description "_
             _fail "  $label: MISSING (a NUL byte in the file: systemd reads none of it)"; return 1
         case '*'
             if test "$use_sudo" = true; and not sudo -n true 2>/dev/null; _warn "  $label: sudo cache lapsed during read — cannot determine presence"; return 1; end
-            _fail "  $label: unreadable (stage-1 rc=$s1)"; return 1
+            _fail "  $label: unreadable (awk rc=$s1)"; return 1
     end
     switch "$g"
         case 0
@@ -1281,9 +1284,8 @@ function _ry_validate_mkinitcpio_hooks --description "Check live mkinitcpio HOOK
 end
 
 # ── MANAGED FILE PROBES: CONF ARRAY + CONTENT BYTES + MODE/OWNER DRIFT ──
-function _ry_mkinitcpio_array --argument-names key file raw --description "A key of mkinitcpio.conf as mkinitcpio gets it from bash: KEY=(words), or KEY=\"text\" for a string it splits itself; what bash expands reads as its text, raw: between \x02 and \x03; rc 3 = not what the file lists"
-    test -z "$file"; and set file /etc/mkinitcpio.conf
-    set -l _out; set -l _src
+function _ry_mkinitcpio_array --argument-names key raw --description "A key of mkinitcpio.conf as mkinitcpio gets it from bash: KEY=(words), or KEY=\"text\" for a string it splits itself; a \$x or \$(...) in it reads as its text, raw: between \x02 and \x03; rc 3 = not what the file lists"
+    set -l file /etc/mkinitcpio.conf; set -l _out; set -l _src
     if test -r "$file"
         test -f "$file"; or return 1 # a regular file only: awk waits on a FIFO for a writer
         set _out (_ry_sourced_var false "$file" "$key"); set _src $status
@@ -1348,7 +1350,7 @@ function _vsb_loader --description "_verify_static_boot sub: /boot/loader/loader
 end
 function _vsb_sdboot --description "_verify_static_boot sub: Check sdboot-manage.conf LINUX_OPTIONS + keys"
     _echo "── sdboot-manage.conf ──"; _chk_file /etc/sdboot-manage.conf; or return 0
-    _chk_bash_syntax /etc/sdboot-manage.conf "sdboot-manage writes no entry"; or return 0
+    _chk_bash_syntax /etc/sdboot-manage.conf "sdboot-manage writes no entry (systemd-boot-manager 22+)"; or return 0
     set -l _o (_ry_sourced_var false /etc/sdboot-manage.conf LINUX_OPTIONS); set -l _rd_rc $status
     if test "$_rd_rc" -ne 0 # perms drift: sudo retry before judging missing
         set _o (_ry_sourced_var true /etc/sdboot-manage.conf LINUX_OPTIONS); set _rd_rc $status
@@ -1357,7 +1359,7 @@ function _vsb_sdboot --description "_verify_static_boot sub: Check sdboot-manage
     end
     set -l _opts_ok true
     if test "$_o[1]" = -1; or test "$_o[2]" = a
-        _fail "  /etc/sdboot-manage.conf: LINUX_OPTIONS= is not one quoted string — skipping parameter extraction"; set _opts_ok false
+        _fail "  /etc/sdboot-manage.conf: LINUX_OPTIONS= is not one quoted string — parameter extraction skipped"; set _opts_ok false
     else if not set -q _o[2]
         _fail "  /etc/sdboot-manage.conf: LINUX_OPTIONS= line missing"; set _opts_ok false
     else if test "$_o[1]" -gt 1
@@ -1406,7 +1408,7 @@ end
 function _vsb_cmdline --description "_verify_static_boot sub: Check cmdline KERNEL_PARAMS + root=UUID + rw"
     _echo "── Kernel cmdline ──"; _chk_file /etc/kernel/cmdline; or return 0
     set -l _su false; test -r /etc/kernel/cmdline; or set _su true # perms drift: read as root
-    set -l cmdline_content (_as $_su cat -- /etc/kernel/cmdline 2>/dev/null | command tr -d '\0'); set -l _crc $pipestatus[1] # sdboot-manage's $(...) drops each NUL; fish's stops at one
+    set -l cmdline_content (_as $_su cat -- /etc/kernel/cmdline 2>/dev/null | command tr -d '\0'); set -l _crc $pipestatus[1] # sdboot-manage's $(...) drops each NUL; fish's set ends each line at its first
     if test -z "$cmdline_content"
         test "$_crc" -ne 0; and test "$_su" = true; and not sudo -n true 2>/dev/null; and begin; _warn "  /etc/kernel/cmdline: sudo cache lapsed — cannot determine content"; return 0; end
         test "$_crc" -eq 0; and _fail "  /etc/kernel/cmdline: empty"; or _fail "  /etc/kernel/cmdline: unreadable (cat rc=$_crc)"; return 0
@@ -1440,7 +1442,7 @@ function _vsb_mkinitcpio --description "_verify_static_boot sub: /etc/mkinitcpio
     for mod in $MKINITCPIO_MODULES; test "$mod" = amdgpu; and continue; _chk_token_in "$modules_line" "$mod" "$mod" '?'; end
     for _mka in BINARIES FILES # generator emits both empty; a populated array is drift
         set -l _mkl (_ry_mkinitcpio_array $_mka); or begin; _vsb_mki_unread $status; return 0; end
-        if string match -qr -- "^$_mka=\\(\\s*\\)\$" "$_mkl"; _ok "  $_mka=(): empty"; else if test -z "$_mkl"; _fail "  $_mka: no $_mka= line (expected an empty array)"; else; _fail "  $_mka: expected an empty array (found: $_mkl)"; end
+        if string match -qr -- "^$_mka=\\(\\s*\\)\$" "$_mkl"; _ok "  $_mka=(): empty"; else if test -z "$_mkl"; _fail "  $_mka: no $_mka= line (expected: an empty array)"; else; _fail "  $_mka: $_mkl (expected: an empty array)"; end
     end
     set -l hooks_line (_ry_mkinitcpio_array HOOKS); or begin; _vsb_mki_unread $status; return 0; end; _echo "  Config: $hooks_line"
     for hook in $MKINITCPIO_HOOKS; _chk_token_in "$hooks_line" "$hook" "$hook"; end
@@ -1456,7 +1458,7 @@ function _vsb_mkinitcpio --description "_verify_static_boot sub: /etc/mkinitcpio
         end
     end
 end
-function _vsb_preset_values --argument-names key --description "_vsb_mkinitcpio_dropins and _vsb_fix sub: Preset _config or _image values (key), as root where needed (rc 2 = sudo lapse)"
+function _vsb_preset_values --argument-names key --description "_vsb_mkinitcpio_dropins, _vsb_syu_hint, _vsb_fix, and _vsb_entries sub: Preset _config or _image values (key), as root where needed (rc 2 = sudo lapse)"
     set -l _d /etc/mkinitcpio.d; set -l _pf /etc/mkinitcpio.d/*.preset
     if test -d "$_d"; and begin; not test -r "$_d"; or not test -x "$_d"; end # a 0700 or x-only dir hides its presets: list as root
         set _pf (sudo -n find -H $_d -maxdepth 1 -name '*.preset' -not -name '.*' -print0 2>/dev/null | string split0); test "$pipestatus[1]" -eq 0; or begin; sudo -n true 2>/dev/null; or return 2; return 1; end; test (count $_pf) -gt 1; and set _pf (path sort -- $_pf)
@@ -1487,16 +1489,17 @@ function _vsb_mkinitcpio_dropins --description "_verify_static_boot sub: List co
     set -q _pc[1]; and _log "MKINITCPIO_PRESET_CONFIG: "(path sort -u -- $_pc | string join -- ', ')" (mkinitcpio -P passes -c: mkinitcpio.conf.d skipped)"
 end
 
-# ── VERIFY-STATIC: BOOT (ENTRIES + ORCHESTRATOR) ──
-function _vsb_entry_read --argument-names e --description "_vsb_entries sub: An entry as systemd-boot parses it: one line per linux, initrd, and options key, then its type"
+# ── VERIFY-STATIC: BOOT (ENTRIES + REPAIR HINTS + ORCHESTRATOR) ──
+function _vsb_entry_read --argument-names e --description "_vsb_entries, _vsb_entry_options, and _vsb_entry_images sub: An entry as systemd-boot parses it: one line per linux, initrd, and options key, then its type"
     _resolve_systemd_ver; set -l _sq 0; test "$_RY_SYSTEMD_VER" -ge 260 2>/dev/null; and set _sq 1 # single quotes, as _chk_grep's ws mode
-    _as true env LC_ALL=C awk -v Q=$_sq 'BEGIN { RS = "\0"; t = "none" }
+    set -l _nb 0; test "$_RY_SYSTEMD_VER" -ge 263 2>/dev/null; and set _nb 1 # efi-next-boot: a kind of its own from 263 on, an unknown key before
+    _as true env LC_ALL=C awk -v Q=$_sq -v N=$_nb 'BEGIN { RS = "\0"; t = "none" }
 NR == 1 { n = split($0, L, /[\r\n]/); for (i = 1; i <= n; i++) { s = L[i]; gsub(/^[ \t]+|[ \t]+$/, "", s); if (s ~ /^#/ || !match(s, /[ \t]+/)) continue
 k = substr(s, 1, RSTART - 1); v = substr(s, RSTART + RLENGTH); c = substr(v, 1, 1); if ((c == "\"" || Q && c == "\047") && c == substr(v, length(v))) v = substr(v, 2, length(v) - 2)
 if (k == "architecture" && tolower(v) != "x64") { t = "foreign"; break }
-if (k ~ /^(linux|uki|uki-url|efi)$/) { if (t != "none" && t != k) { t = "mixed"; break }; t = k }
-if (k ~ /^(linux|initrd|options)$/) print k, v } }
-END { print t }' "$e" 2>/dev/null # the text ends at the first NUL, a CR ends a line too, and a key with no value is no key; LC_ALL=C: in a UTF-8 locale gawk rewrites a byte that is not UTF-8
+if (k ~ /^(linux|uki|uki-url|efi)$/ || N && k == "efi-next-boot") { if (t != "none" && t != k) { t = "mixed"; break }; t = k }
+if (k != "options") gsub(/\\\\/, "/", v); if (k ~ /^(linux|initrd|options)$/) print k, v } }
+END { print t }' "$e" 2>/dev/null # the text ends at the first NUL, a CR ends a line too, a key with no value is no key, and \ in a path reads as /; LC_ALL=C: in a UTF-8 locale gawk rewrites a byte that is not UTF-8
 end
 function _vsb_entry_options --description "_vsb_entries sub: Assert each non-fallback linux entry carries every KERNEL_PARAMS token, with no unmanaged value after it, and names the mounted root"
     set -l _chk 0; set -l _told
@@ -1514,8 +1517,8 @@ function _vsb_entry_options --description "_vsb_entries sub: Assert each non-fal
             set -l _x (_kp_last "$_opts" "$_p"); and continue
             set -q _x[1]; and set -a _over "$_p ($_x)"; or set -a _missing "$_p"
         end
-        set -q _missing[1]; and _fail "  $_n: missing "(count $_missing)": $_missing"
-        set -q _over[1]; and _fail "  $_n: another value follows "(count $_over)": $_over"
+        set -q _missing[1]; and _fail "  $_n: missing "(count $_missing)" kernel parameter(s): $_missing"
+        set -q _over[1]; and _fail "  $_n: another value follows "(count $_over)" kernel parameter(s): $_over"
         if not set -q _missing[1]; and not set -q _over[1]
             _ok "  $_n: all "(count $KERNEL_PARAMS)" kernel parameters present"
         else
@@ -1528,6 +1531,9 @@ function _vsb_entry_options --description "_vsb_entries sub: Assert each non-fal
     end
     test "$_chk" -eq 0; and begin; _fail "  No non-fallback linux entry: none carries KERNEL_PARAMS"; _info "  ↳ The next boot gets no profile kernel parameters — "(_vsb_fix entry); end
 end
+function _db_rec_cut --argument-names rec --description "_vsb_syu_hint, _vsb_cut_kernels, _vsb_kernel_images, and _vsp_installed sub: True when pacman left this record of a package incomplete"
+    not test -s "$rec/desc"; or begin; not test -s "$rec/files"; and command grep -q -- '^%SIZE%$' "$rec/desc"; end # a full disk leaves both empty, a killed pacman neither; a package without files has no size
+end
 function _db_lck_held --description "_vsb_syu_hint sub: True when a program holds pacman's db.lck open, or when a killed or refused find leaves that unknown"
     test -f /var/lib/pacman/db.lck; or return 1
     set -l _fd (sudo -n find /proc -mindepth 2 -maxdepth 3 ! -path '*/fd*' -prune -o -lname '*/db.lck' -print 2>/dev/null) # libalpm keeps it open until it unlocks, in pacman, Shelly, and PackageKit alike; root searches /proc itself: hidepid= hides its processes from this user's globs
@@ -1536,36 +1542,54 @@ end
 function _hand_sudo --description "The sudo to type before pacman or sdboot-manage gen: with LC_ALL=C.UTF-8 in a multibyte locale that is not UTF-8, which grep -P refuses; there sdboot-manage gen, and autogen in a kernel's pacman hooks, delete the boot entries, find no kernel, and write none"
     command grep -qP x </dev/null 2>/dev/null; test $status -eq 2; and echo "sudo LC_ALL=C.UTF-8"; or echo sudo
 end
-function _vsb_syu_hint --description "_vsb_fix sub: The pacman command to type for the kernel packages of argv, in the words of ry-install's DO NOT REBOOT banner; what a killed pacman left in its way and a preset that builds no initramfs are removed first, a package manager still at work is waited for"
-    set -l _left; set -l _ow; set -l _cut; set -l _new; set -l _held "(once no package manager holds /var/lib/pacman/db.lck)"
+function _vsb_syu_hint --description "_vsb_fix sub: The pacman command to type for the kernel packages of argv, in the words of ry-install's DO NOT REBOOT banner; what a killed pacman left in its way and a preset that builds no initramfs are cleared first, by steps that can be typed again if pacman then fails, and a package manager still at work is waited for"
+    set -l _left; set -l _rm; set -l _ow; set -l _cut; set -l _new; set -l _held "(once no package manager holds /var/lib/pacman/db.lck)"
     if not _db_lck_held
-        set _held; test -f /var/lib/pacman/db.lck; and set _left /var/lib/pacman/db.lck # SIGTERM or SIGKILL: no unlock
+        set _held; test -f /var/lib/pacman/db.lck; and set _rm /var/lib/pacman/db.lck # SIGTERM or SIGKILL: no unlock
         for _pe in /var/lib/pacman/local/*-*-*
-            test -e "$_pe/desc"; and continue # without it, pacman died unpacking the package
-            set -l _pn (string match -rg -- '/([^/]+)-[^-/]+-[^-/]+\z' "$_pe"); and contains -- "$_pn" $argv; and set -a _cut (string escape -- "$_pe")
+            set -l _pn (string match -rg -- '/([^/]+)-[^-/]+-[^-/]+\z' "$_pe"); and contains -- "$_pn" $argv; and _db_rec_cut "$_pe"; and set -a _cut (string escape -- "$_pe") # also one that the touch below left empty
         end
-        set -q _cut[1]; and set _left -r $_left $_cut; and set _ow --overwrite "'/usr/lib/modules/*'" # pacman takes it for installed, but knows none of its files
+        set -q _cut[1]; and set _left sudo touch $_cut"/{desc,files}" '&&'; and set _ow --overwrite "'/usr/lib/modules/*'" # pacman takes it for installed, but refuses an entry without these two, and with empty ones knows none of its files
     end
     set -l _im (_vsb_preset_values image); test $status -eq 0; or set _im '$' # unread: no verdict
     for _kn in $argv
         string match -qr -- '-'(string escape --style=regex -- "$_kn")'\.img$|\$' $_im; and continue # a value with a variable: no verdict either
         set -l _pf "/etc/mkinitcpio.d/$_kn.preset"; set -l _su false; test -r "$_pf"; or test -x /etc/mkinitcpio.d -a ! -e "$_pf"; or set _su true # as in _vsb_entry_gap
-        set -l _bad; _as $_su test -f "$_pf" 2>/dev/null; and set _bad (_as $_su grep -LE '^[[:space:]]*[[:alnum:]_]+_(uki|efi_image)=' -- "$_pf" 2>/dev/null) # no UKI either: the hooks write mkinitcpio's own preset only where there is none
-        set -q _bad[1]; and set -a _left "$_bad"; and set _new " and write a preset that builds an initramfs"
+        set -l _bad; _as $_su test -f "$_pf" 2>/dev/null; and set _bad (_as $_su grep -LE '^[[:space:]]*[[:alnum:]_]+_(uki|efi_image)=|^[^#]*(\.|source)[[:space:]]' -- "$_pf" 2>/dev/null) # no UKI either, and no file sourced, which could name an image: the hooks write mkinitcpio's own preset only where there is none
+        set -q _bad[1]; and set -a _rm "$_bad"; and set _new " and write a preset that builds an initramfs"
     end
-    set -q _left[1]; and set _left "reinstall the kernel, so that its pacman hooks run$_new:" sudo rm $_left '&&'
-    set -l _qm (_ry_pac_bounded false env LC_ALL=C pacman -Qmq -- $argv 2>&1); string match -q -- '*: *' $_qm; and set _qm # the names no repository has, which -Syu refuses; with a warning or error, as for a database not downloaded, the list proves nothing
+    set -q _rm[1]; and set -p _left sudo rm -f $_rm '&&'; set -q _left[1]; and set -p _left "reinstall the kernel, so that its pacman hooks run$_new:"
+    set -l _qm (_ry_pac_bounded false env LC_ALL=C pacman -Qmq -- $argv 2>&1) (for _db in /var/lib/pacman/sync/*.db; test -s "$_db"; or echo "$_db: empty"; end); string match -q -- '*: *' $_qm; and set _qm # the names no repository has, which -Syu refuses; with a warning or error, as for a database not downloaded, or an empty database, as a full disk leaves it, the list proves nothing
     set -l _syu; set -l _u; for _kn in $argv; contains -- "$_kn" $_qm; and set -a _u (string escape -- "$_kn"); or set -a _syu (string escape -- "$_kn"); end
     set -q _syu[1]; and set _syu (string join ' ' -- (_hand_sudo) pacman -Syu $_ow $_syu)
     set -q _u[1]; and set _u (string join ' ' -- (_hand_sudo) pacman -U $_ow "with the package file of" (string join ' and ' -- $_u))", which no repository has"
     string join ' ' -- $_left (string join ', then ' -- $_syu $_u) $_held
 end
-function _vsb_fix --argument-names lost --description "_vsb_entries, _vsb_entry_options, _vsb_entry_images, and _vsb_entry_gap sub: What to type, decided here alone from what is there. lost: entry or options (argv[2..]: the entry's name and lines), image (argv[2..]: kernel images), or initrd (argv[2]: the entry's kernel image, argv[3..]: its lost files)"
+function _vsb_cut_kernels --description "_vsb_fix, _vsb_kernel_images, and _vsb_entry_gap sub: Installed kernels with no pkgbase in their module tree, or one that names nothing, as pacman died upgrading them, the disk was full, or the tree was deleted"
+    test -r /usr/lib/modules -a -x /usr/lib/modules; or test ! -e /usr/lib/modules; or return 0 # hidden from this user: no verdict
+    set -l _pb /usr/lib/modules/*/pkgbase; set -q _pb[1]; and set _pb (command grep -D skip -sl '[[:graph:]]' $_pb) # those that name a kernel: a power cut leaves one empty, a full disk one of NUL bytes; -D skip: no wait on a FIFO
+    set -l _bare (for _kd in /usr/lib/modules/*-*; contains -- "$_kd/pkgbase" $_pb; or path basename -- "$_kd"; end | string replace -a -- - .)
+    set -l _gone; set -l _there
+    for _pe in /var/lib/pacman/local/*-*-*
+        test -s "$_pe/desc" -a -s "$_pe/files"; and continue # without them, pacman died unpacking the package, and a full disk leaves them empty; a kernel's tree, named by its version, may have no pkgbase yet
+        set -l _nv (string match -rg -- '/([^/]+)(?<!-headers)-([^-/]+-[^-/]+)\z' "$_pe"); or continue # the headers of a kernel have its version, too
+        set -l _kr (string replace -r -- '^(\d+\.\d+)(?=-|\.\D)' '$1.0' "$_nv[2]")'*'(string replace -r -- '^linux\d*' '' "$_nv[1]") # the name of its tree: linux-cachyos-rc 7.4.rc5-2 has 7.4.0-rc5-2-cachyos-rc, and cpupower 7.4-1 none
+        string match -q -- (string replace -a -- - . "$_kr") $_bare; and _db_rec_cut "$_pe"; and set -a _gone "$_nv[1]"
+    end
+    set -l _fl /var/lib/pacman/local/linux*-*-*/files; set -q _fl[1]; and for _l in (command grep -D skip -asxHE 'usr/lib/modules/[^/]+/pkgbase' $_fl) # a whole record: pacman died removing the release before, or the tree was deleted; -a: a NUL byte, as a power cut can leave, hides no line
+        set -l _m (string match -rg -- '^(.*/([^/]+)-[^-/]+-[^-/]+)/files:usr/lib/modules/(.+)/pkgbase$' "$_l"); test -s "$_m[1]/desc"; or continue
+        contains -- "/usr/lib/modules/$_m[3]/pkgbase" $_pb; and set -a _there "$_m[2]"; or set -a _gone "$_m[2]"
+    end
+    for _kn in $_gone; contains -- "$_kn" $_there; or echo "$_kn"; end # pacman tolerates an older record beside the current one, left by an old copy of its database
+end
+function _vsb_fix --argument-names lost --description "_vsb_entries, _vsb_entry_options, _vsb_entry_images, _vsb_kernel_images, and _vsb_entry_gap sub: What to type, decided here alone from what is there. lost: entry or options (argv[2..]: the entry's name and lines), image (argv[2..]: kernel images, if any), or initrd (argv[2]: the entry's kernel image, argv[3..]: its lost files)"
     if test "$_RY_ESP_FALLBACK" = true; test "$lost" = options; and echo -n "With no ESP found, /boot is a plain directory — "; echo "check the ESP mount (findmnt /boot), then re-run: no sdboot-manage gen by hand"; return 0; end
     if test "$_RY_ESP_REFUSED" = true; test "$lost" = options; and echo -n "ry-install refuses this ESP layout — "; echo "mount the ESP at /boot, or link /boot to it, with no XBOOTLDR, then re-run: no sdboot-manage gen by hand"; return 0; end # a kernel package writes to /boot, gen to the ESP, and ry-install stops
-    set -l _gen (_hand_sudo)" sdboot-manage gen"; contains -- loader.conf $_RY_GEN_LACKS; and set _gen "ry-install --install-file /boot/loader/loader.conf, which rebuilds the entries"
+    set -l _cut (_vsb_cut_kernels) # gen finds a kernel by its pkgbase: it deletes the entry of one without and writes none
+    if set -q _cut[1]; and test "$lost" != image; test "$lost" = options; and echo -n "Rebuilding the entries would delete that of a kernel with an incomplete module tree — "; _vsb_fix image (test "$lost" = initrd; and echo "$argv[2]"); return 0; end # the package of an initrd row's own kernel may be all that builds the lost file
+    set -l _gen (_hand_sudo)" sdboot-manage gen"; contains -- loader.conf $_RY_GEN_LACKS; and set _gen "./ry-install.fish --install-file /boot/loader/loader.conf in ry-install's directory, which rebuilds the entries"
     set -l _s; contains -- entries $_RY_GEN_LACKS; and set _s "sudo mkdir -p "(string escape -- (_resolve_boot_path)/loader/entries)
-    set -l _how "The entries take their options from /etc/kernel/cmdline, then LINUX_OPTIONS in /etc/sdboot-manage.conf and its drop-ins (systemd-boot-manager 23+; 22: /etc/kernel/cmdline alone; 21 and earlier: LINUX_OPTIONS alone); redeploy a file that lacks the tokens or adds another value with ry-install --install-file, which rebuilds the entries, or, with no such value left in a drop-in, rebuild them"
+    set -l _how "The entries take their options from /etc/kernel/cmdline, then LINUX_OPTIONS in /etc/sdboot-manage.conf and its drop-ins (systemd-boot-manager 23+; 22: /etc/kernel/cmdline alone; 21 and earlier: LINUX_OPTIONS alone); redeploy a file that lacks the tokens or adds another value with ./ry-install.fish --install-file <path> in ry-install's directory, which rebuilds the entries, or, with no such value left in a drop-in, rebuild them"
     set -l _iq /var/lib/pacman/local/*-*-*; set _iq (string match -rg -- '/([^/]+)-[^-/]+-[^-/]+\z' $_iq) # the installed packages, with no pacman.conf read
     set -l _eac "sudo eac-setup (CachyOS's Easy Anti-Cheat guide), as sdboot-manage deletes the entry of linux-cachyos-eac and writes none"
     if test "$lost" != image; and string match -qr -- '(^|[/ ])(vmlinuz-linux-cachyos-eac|cachyos-eac\.conf)$' $argv[2..]; and begin; contains -- linux-cachyos-eac $_iq; or not set -q _iq[1]; end
@@ -1577,6 +1601,7 @@ function _vsb_fix --argument-names lost --description "_vsb_entries, _vsb_entry_
         case options; set _s "$_how — $_gen"
         case image
             set -l _kn (string replace -rf -- '^(.*/)?vmlinuz-' '' $argv[2..])
+            set -q _cut[1]; and set _kn (for _k in $_cut $_kn; contains -- "$_k" $_iq; and echo "$_k"; end | path sort -u) # all in one command, whose hooks run gen: it deletes the entry of each kernel that is still incomplete; a name that no package has is a stale entry's
             if not set -q _kn[1]; or not set -q _iq[1]
                 set -a _s "reinstall the package that provides $argv[2..]"
             else if contains -- "$_kn[1]" $_iq
@@ -1612,9 +1637,9 @@ function _vsb_entry_images --argument-names boot --description "_vsb_entries sub
             sudo -n true 2>/dev/null; or begin; _warn "  $_n and later entries: boot images unverified (sudo cache lapsed)"; break; end # one lapse, one WARN
             _fail "  $_n: unreadable (read error) — boot images unverified"; _info "  ↳ System may not boot — "(_vsb_fix entry "$_n"); continue
         end
-        set -l _why; test "$_ls[-1]" = none; and set _why "no linux, uki, uki-url, or efi line with a value (systemd-boot drops the entry)"; test "$_ls[-1]" = mixed; and set _why "more than one of linux, uki, uki-url, and efi (systemd-boot 258 and later drops the entry)"
+        set -l _why; test "$_ls[-1]" = none; and set _why "no linux, uki, uki-url, efi, or, from systemd-boot 263 on, efi-next-boot line with a value (systemd-boot drops the entry)"; test "$_ls[-1]" = mixed; and set _why "more than one of linux, uki, uki-url, efi, and efi-next-boot (systemd-boot 258 and later drops the entry)"
         if set -q _why[1]; _fail "  $_n: $_why"; _info "  ↳ System may not boot — "(_vsb_fix entry "$_n" $_ls); continue; end
-        test "$_ls[-1]" = linux; or continue # an efi or uki entry, or one for another architecture: no kernel to probe
+        test "$_ls[-1]" = linux; or continue # an efi, efi-next-boot, or uki entry, or one for another architecture: no kernel to probe
         set -l _kl (string replace -rf -- '^linux ' '' $_ls)[-1] # systemd-boot keeps the last linux line
         set -l _ir (string replace -rf -- '^initrd ' '' $_ls); set -l _gone; set -l _out # BLS: one path per initrd line, as ry-install's sanity check
         if not set -q _ir[1]; _fail "  $_n: no initrd line (the kernel would boot without an initramfs)"; _info "  ↳ System may not boot — "(_vsb_fix entry "$_n" $_ls); continue; end # gen writes one per entry
@@ -1630,24 +1655,37 @@ function _vsb_entry_images --argument-names boot --description "_vsb_entries sub
         _info "  ↳ System may not boot — $_fx"
     end
 end
+function _vsb_kernel_images --argument-names boot --description "_vsb_entries sub: The images the entries name (argv[2..]) are those of the installed kernel packages: none cut short, as on a full ESP, nor of another release, as after an upgrade with the ESP not mounted; no such package lacks its pacman record, its pkgbase, or its modules.dep.bin"
+    command -q cmp; or begin; _warn "  Kernel images: cmp(1) absent — comparison with the installed kernels skipped"; return 0; end
+    set -l _db /var/lib/pacman/local/*-*-*; set -l _cut (_vsb_cut_kernels); set -l _seen; set -l _bad
+    for _k in $argv[2..]
+        set -l _kn (string replace -rf -- '^vmlinuz-' '' "$_k"); and not contains -- "$_kn" $_seen; or continue
+        set -a _seen "$_kn"; set -l _pe (string match -r -- '^.*/'(string escape --style=regex -- "$_kn")'-[^-/]+-[^-/]+\z' $_db)[-1]; test -n "$_pe"; or continue # no package has it; the newest record, as an older one can stand beside it
+        if sudo -n test -f "$boot/$_k" -a -s "$boot/$_k" 2>/dev/null # _vsb_entry_images names a lost one; regular files only: cmp waits on a FIFO for a writer
+            if _db_rec_cut "$_pe"; _fail "  $_kn: incomplete pacman record (killed while unpacking it, or a full disk)"; set -a _bad "$_k"; continue; end
+            set -l _kv (test -f "$_pe/files"; and command cat -- "$_pe/files" 2>/dev/null | string match -rg -- '^usr/lib/modules/([^/]+)/vmlinuz$')[1]; test -n "$_kv"; or continue # the package's own tree: one that kernel-modules-hook kept is in no list
+            set -l _md; contains -- "$_kn" $_cut; and set _md pkgbase; or sudo -n test -s "/usr/lib/modules/$_kv/modules.dep.bin" 2>/dev/null; or not sudo -n true 2>/dev/null; or set _md modules.dep.bin # the index that kmod reads: a depmod hook that fails, as on a full disk, leaves none, and pacman exits 0 all the same
+            if set -q _md[1]; _fail "  $_kn: incomplete module tree (/usr/lib/modules/$_kv/$_md missing or empty)"; set -a _bad "$_k"; continue; end
+            set -l _ki "/usr/lib/modules/$_kv/vmlinuz"; sudo -n test -f "$_ki" 2>/dev/null; and set -l _ks (sudo -n stat -L -c '%s' -- "$_ki" 2>/dev/null); and sudo -n cmp -s -i 512 -n (math $_ks - 512) -- "$_ki" "$boot/$_k" 2>/dev/null; and continue # a Secure Boot signature (sbctl) rewrites the PE header in the first 512 bytes and is appended
+            sudo -n true 2>/dev/null; and _fail "  $boot/$_k: differs from the installed kernel's $_ki (one is cut short, missing, or of another release)"; and set -a _bad "$_k"; and continue
+        end
+        sudo -n true 2>/dev/null; or begin; _warn "  $_k and later images: not compared with the installed kernels (sudo cache lapsed)"; break; end
+    end
+    set -q _bad[1]; and _info "  ↳ System may not boot — "(_vsb_fix image $_bad); return 0
+end
 function _vsb_entry_gap --argument-names boot --description "_vsb_entries sub: What writes the missing linux entries, then each installed kernel, counted as ry-install does, that none starts (argv[2..]: the images the entries name; rc 2: a sudo lapse left a preset or image unread)"
     set -l _db /var/lib/pacman/local/*-*-*; set -l _iq (string match -rg -- '/([^/]+)-[^-/]+-[^-/]+\z' $_db); set -l _kns; set -l _no; set -l _lost; set -l _rc 0
     for _pb in /usr/lib/modules/*/pkgbase
-        test -r "$_pb"; and read -l _kn <"$_pb"; and test -n "$_kn"; or continue
-        set -q _iq[1]; and not contains -- "$_kn" $_iq; and continue # kernel-modules-hook keeps a removed kernel's tree until the next boot
+        test -f "$_pb" -a -r "$_pb"; and read -l _kn <"$_pb"; and test -n "$_kn"; or continue # a regular file only: fish waits on a FIFO for a writer
+        set -q _iq[1]; and not contains -- "$_kn" $_iq; and continue # kernel-modules-hook keeps the running kernel's tree when another kernel replaces it, by default for good
         contains -- "$_kn" $_kns; or set -a _kns "$_kn" # by name: a kept copy of a replaced kernel's tree shares it
     end
-    set -l _bare (for _kd in /usr/lib/modules/*-*; test -e "$_kd/pkgbase"; or path basename -- "$_kd"; end | string replace -a -- - .)
-    for _pe in $_db
-        test -e "$_pe/desc"; and continue # without it, pacman died unpacking the package; a kernel's tree, named by its version, may have no pkgbase yet
-        set -l _nv (string match -rg -- '/([^/]+)-([^-/]+-[^-/]+)\z' "$_pe"); or continue
-        string match -q -- (string replace -a -- - . "$_nv[2]")'*' $_bare; and not contains -- "$_nv[1]" $_kns; and set -a _kns "$_nv[1]"
-    end
+    for _kn in (_vsb_cut_kernels); contains -- "$_kn" $_kns; or set -a _kns "$_kn"; end
     for _kn in $_kns
         test "$_kn" = linux-cachyos-eac; or contains -- "vmlinuz-$_kn" $argv[2..]; and continue # sdboot-manage writes no entry for the first
         set -l _pf "/etc/mkinitcpio.d/$_kn.preset"; set -l _su false; test -r "$_pf"; or test -x /etc/mkinitcpio.d -a ! -e "$_pf"; or set _su true # one this user cannot read or see: read it as root
         _as $_su test -f "$_pf" 2>/dev/null; and _as $_su grep -qE '^[[:space:]]*[[:alnum:]_]+_(uki|efi_image)=' -- "$_pf" 2>/dev/null; and continue # systemd-boot lists a UKI without an entry file; *_efi_image= is the deprecated name of *_uki=
-        test "$_su" = true; and not sudo -n true 2>/dev/null; and set _rc 2; and continue # a lapse is no verdict, on the images below neither
+        test "$_su" = true; and not sudo -n true 2>/dev/null; and set _rc 2; and continue # a lapse is no verdict, nor for the images below
         set -a _no "$_kn"; sudo -n test -s "$boot/vmlinuz-$_kn" 2>/dev/null; and sudo -n test -s "$boot/initramfs-$_kn.img" 2>/dev/null; and continue
         sudo -n true 2>/dev/null; and set -a _lost "$_kn"; or set _rc 2
     end
@@ -1656,13 +1694,13 @@ function _vsb_entry_gap --argument-names boot --description "_vsb_entries sub: W
 end
 function _vsb_entries --description "_verify_static_boot sub: \$BOOT entries enumeration + count check, and a linux entry for each installed kernel"
     _echo "── Boot entries ──"; set -l _boot (_resolve_boot_path)
-    if test -z "$_boot"; _warn "  Boot entries: cannot resolve \$BOOT path (bootctl/findmnt failed) — skipping"; return 0; end
+    if test -z "$_boot"; _warn "  Boot entries: cannot resolve \$BOOT path (bootctl/findmnt failed) — entry checks skipped"; return 0; end
     set -l entry_count 0; set -l _entries_pipe_ok true; set -l _entries
-    set -l _lx 0 # linux entries: an unread one counts (its rows warn)
+    set -l _lx 0 # linux entries: an unread one counts (its rows name it)
     set -l _im; set -l _unread false # the images they name
     set -g _RY_GEN_LACKS; sudo -n test -f "$_boot/loader/loader.conf" 2>/dev/null; or set _RY_GEN_LACKS loader.conf # sdboot-manage gen refuses to run without it, or without the directory
     if sudo -n test -d "$_boot/loader/entries" 2>/dev/null
-        set _entries (sudo -n find -H "$_boot/loader/entries" -maxdepth 1 -type f -iname '*.conf' ! -name '.*' ! -iname 'auto-*' -print0 2>/dev/null | string split0); set -l _ps $pipestatus # as systemd-boot: no hidden or auto-* entries
+        set _entries (sudo -n find -H "$_boot/loader/entries" -maxdepth 1 -type f -iname '*.conf' ! -name '.*' ! -iname 'auto-*' -print0 2>/dev/null | string split0); set -l _ps $pipestatus # as systemd-boot: no hidden or auto-* entries (auto- in any letter case from 257 on)
         test (count $_entries) -gt 1; and set _entries (path sort -- $_entries); test "$_ps[1]" -eq 0; or set _entries_pipe_ok false; set entry_count (count $_entries)
         for _e in $_entries
             set -l _t (_vsb_entry_read "$_e"); set -l _rc $status
@@ -1685,10 +1723,11 @@ function _vsb_entries --description "_verify_static_boot sub: \$BOOT entries enu
         _fail "  Boot entries: cannot enumerate $_boot/loader/entries (read error)"
     else if contains -- entries $_RY_GEN_LACKS
         _fail "  Boot entries: $_boot/loader/entries/ does not exist"; _info "  ↳ System may not boot — $_gap[1]"
-    else if test "$entry_count" -gt 0; and test "$_lx" -eq 0 # efi, uki, foreign, or dropped entries only
+    else if test "$entry_count" -gt 0; and test "$_lx" -eq 0 # efi, efi-next-boot, uki, foreign, or dropped entries only
         _fail "  Boot entries: $entry_count found, none that systemd-boot reads as a linux entry"; _info "  ↳ System may not boot — $_gap[1]"
     else if test "$entry_count" -gt 0
         _ok "  Boot entries: $entry_count found"; _vsb_entry_options $_entries; _vsb_entry_images "$_boot" $_entries
+        _vsb_kernel_images "$_boot" $_im
         set -q _gap[2]; and _fail "  No linux entry for "(count $_gap[2..])" installed kernel(s): $_gap[2..]"; and _info "  ↳ The next boot cannot start it — $_gap[1]"
     else
         _fail "  Boot entries: NONE in $_boot/loader/entries/"; _info "  ↳ System may not boot — $_gap[1]"
@@ -1697,7 +1736,7 @@ function _vsb_entries --description "_verify_static_boot sub: \$BOOT entries enu
 end
 function _verify_static_boot --description "Verify loader.conf, sdboot-manage + mkinitcpio (+ drop-ins), kernel cmdline, boot entries"; _echo "BOOT CONFIGURATION"; _vsb_loader; _vsb_sdboot; _vsb_sdboot_dropins; _vsb_cmdline; _vsb_mkinitcpio; _vsb_mkinitcpio_dropins; _vsb_entries; end
 
-# ── VERIFY-STATIC: SYSTEM (DROP-INS, REGDOM, BT, CPUPOWER, NFT) ──
+# ── VERIFY-STATIC: SYSTEM (DROP-INS, REGDOM, BT, CPUPOWER, UDEV, NFT) ──
 function _vss_logind --description "_verify_static_system sub: Check logind.conf.d keys"
     _echo "── logind.conf ──"; _chk_file /etc/systemd/logind.conf.d/99-cachyos-logind.conf; or return 0
     for key in $LOGIND_IGNORE_KEYS
@@ -1717,12 +1756,6 @@ function _vss_nm --description "_verify_static_system sub: NetworkManager config
     _chk_grep /etc/NetworkManager/conf.d/99-cachyos-nm.conf "wifi.powersave=$NM_WIFI_POWERSAVE" "Wi-Fi powersave $NM_WIFI_POWERSAVE" kv "" connection
     _chk_grep /etc/NetworkManager/conf.d/99-cachyos-nm.conf "level=$NM_LOG_LEVEL" "logging level $NM_LOG_LEVEL" kv "" logging
     _chk_grep /etc/NetworkManager/conf.d/99-cachyos-nm.conf "enabled=false" "connectivity checking disabled" kv "" connectivity
-end
-function _vss_sysctl --description "_verify_static_system sub: Check sysctl drop-in key=value entries"
-    _echo "── sysctl drop-in ──"
-    if _chk_file /etc/sysctl.d/95-ry-overrides.conf
-        for entry in $SYSCTL_VALUES; set -l parts (string split -m1 '=' -- "$entry" | string trim --); set -l key (string replace -r -- '^-' '' "$parts[1]"); set -l val $parts[2]; _chk_grep /etc/sysctl.d/95-ry-overrides.conf "$key=$val" "" sysctl; end # sysctl.d's - prefix (ignore a failed write) is no part of the key
-    end
 end
 function _vss_regdom --description "_verify_static_system sub: /etc/iw-regdomain as /usr/lib/iw-set-regdomain reads it"
     _echo "── Wireless regulatory domain (iw-regdomain) ──"; _chk_file /etc/iw-regdomain; or return 0
@@ -1746,10 +1779,16 @@ function _vss_bluetooth --description "_verify_static_system sub: BlueZ main.con
     _chk_grep /etc/bluetooth/main.conf "AutoEnable=$BT_AUTO_ENABLE" "" kv "" Policy
     _chk_grep /etc/bluetooth/main.conf "ReconnectAttempts=$BT_RECONNECT_ATTEMPTS" "" kv "" Policy
 end
+function _vss_sysctl --description "_verify_static_system sub: Check sysctl drop-in key=value entries"
+    _echo "── sysctl drop-in ──"
+    if _chk_file /etc/sysctl.d/95-ry-overrides.conf
+        for entry in $SYSCTL_VALUES; set -l parts (string split -m1 '=' -- "$entry" | string trim --); set -l key (string replace -r -- '^-' '' "$parts[1]"); set -l val $parts[2]; _chk_grep /etc/sysctl.d/95-ry-overrides.conf "$key=$val" "" sysctl; end # sysctl.d's - prefix (ignore a failed write) is no part of the key
+    end
+end
 function _vss_udev --description "_verify_static_system sub: Combined udev rules (NVMe scheduler, EPP, GPU DPM, Xbox controller)"
     _echo "── udev (performance: I/O scheduler, EPP, GPU DPM level; input: Xbox controller) ──"; _chk_file /etc/udev/rules.d/99-ry-perf.rules; or return 0
     set -l _su false; test -r /etc/udev/rules.d/99-ry-perf.rules; or set _su true # perms drift: read as root
-    set -l _bad (_as $_su env -i SYSTEMD_LOG_LEVEL=err udevadm verify /etc/udev/rules.d/99-ry-perf.rules 2>&1 >/dev/null | string match -r -- '^/etc/udev/rules\.d/99-ry-perf\.rules:\d+ (?!GOTO=|conflicting match ).*') # "path:line message" per rule udev ignores: a warning keeps the rule, a GOTO= without its label drops only itself, and udev never tests for conflicting matches, which two TAG== pass on a device with both tags; no such verb before systemd 254; -i: an exported SYSTEMD_LOG_* reshapes the text
+    set -l _bad (_as $_su env -i SYSTEMD_LOG_LEVEL=err udevadm verify /etc/udev/rules.d/99-ry-perf.rules 2>&1 >/dev/null | string match -r -- '^/etc/udev/rules\.d/99-ry-perf\.rules:\d+ (?!GOTO=|conflicting match |Invalid (?:value|attribute) ").*') # "path:line message" per rule udev ignores: a warning keeps the rule, as does an error that quotes a malformed value or attribute, a GOTO= without its label drops only itself, and udev never tests for conflicting matches, which two TAG== pass on a device with both tags; no such verb before systemd 254; -i: an exported SYSTEMD_LOG_* reshapes the text
     set -l _bl (string match -rg -- '^[^:]*:(\d+)' $_bad)
     _chk_grep /etc/udev/rules.d/99-ry-perf.rules 'queue/scheduler}="none"' "NVMe scheduler=none" "" udev "$_bl"
     _chk_grep /etc/udev/rules.d/99-ry-perf.rules 'energy_performance_preference}="'$EPP_PREFERENCE'"' "EPP=$EPP_PREFERENCE" "" udev "$_bl"
@@ -1757,6 +1796,17 @@ function _vss_udev --description "_verify_static_system sub: Combined udev rules
     _chk_grep /etc/udev/rules.d/99-ry-perf.rules 'KERNEL=="card[0-9]*"' "GPU rule card-scoped" "" udev "$_bl"
     _chk_grep /etc/udev/rules.d/99-ry-perf.rules 'ACTION!="remove", SUBSYSTEM=="input", KERNEL=="event[0-9]*", ATTRS{name}=="Xbox Wireless Controller", ENV{LIBINPUT_IGNORE_DEVICE}="1"' "Xbox controller libinput ignore" line udev "$_bl"
     for _b in $_bad; _info "  ↳ udev ignores a rule: "(string replace -ra -- '[\x00-\x1f\x7f-\x9f\x{f680}-\x{f6ff}]|[^\x{0}-\x{10ffff}]' '?' "$_b"); end
+end
+function _vss_modprobe --description "_verify_static_system sub: Check the modprobe drop-in + sweep unmanaged 60-ry-*"
+    _echo "── modprobe (60-ry-modules.conf) ──"
+    set -l _stale (_ry_stale_ry_dropins); or begin; set -l _w "read error"; command -q sudo; and not sudo -n true 2>/dev/null; and set _w "sudo cache lapsed"; _warn "  /etc/modprobe.d: cannot list ($_w) — unmanaged 60-ry-* sweep skipped"; end # same sweep --check records
+    if test (count $_stale) -gt 0
+        set -l _sd (string replace -ra -- '[\x00-\x1f\x7f-\x9f\x{f680}-\x{f6ff}]|[^\x{0}-\x{10ffff}]' '?' /etc/modprobe.d/$_stale | string join -- ' ') # control bytes never reach the terminal; full paths: pacman -Qo reads a bare name against the cwd
+        _warn "  /etc/modprobe.d: unmanaged ry drop-in(s): $_sd — superseded by 60-ry-modules.conf; confirm each with pacman -Qo <path>, then remove"
+        _log "MODPROBE_STALE_DROPIN: count="(count $_stale)" files="(string join ',' -- $_stale | string collect)
+    end
+    _chk_file /etc/modprobe.d/60-ry-modules.conf; or return 0
+    test "$BLACKLIST_AMDXDNA" = true; and _chk_grep /etc/modprobe.d/60-ry-modules.conf 'blacklist amdxdna' 'amdxdna blacklisted'
 end
 function _vss_nft_load --description "_vss_nft sub: FAIL a ruleset file nft refuses, as nftables.service then loads none of it"
     set -l _err (_as true timeout --foreground --kill-after=1 5 env -C / LC_ALL=C nft -I /etc -c 'flush ruleset; include "/etc/nftables.conf";' 2>&1 >/dev/null); set -l _rc $status; test "$_rc" -eq 0; and return 0 # -c: checked, never loaded, but on top of the live ruleset: flushed first, as at boot the kernel holds none; -I: nft -f looks for relative includes beside its file first; as root: nft refuses any file to a user; in /, as the unit runs it
@@ -1782,17 +1832,6 @@ function _vss_nft --description "_verify_static_system sub: Check nftables flush
     _chk_grep /etc/nftables.conf "icmpv6 type { echo-request, destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-router-solicit, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert, mld-listener-query } accept" "nftables ICMPv6 base accept" line inline # NDP/MLD
     _chk_grep /etc/nftables.conf "hook forward priority filter; policy drop" "nftables forward policy drop" "" inline
     _chk_grep /etc/nftables.conf "hook output priority filter; policy accept" "nftables output policy accept" "" inline
-end
-function _vss_modprobe --description "_verify_static_system sub: Check the modprobe drop-in + sweep unmanaged 60-ry-*"
-    _echo "── modprobe (60-ry-modules.conf) ──"
-    set -l _stale (_ry_stale_ry_dropins); or begin; set -l _w "read error"; command -q sudo; and not sudo -n true 2>/dev/null; and set _w "sudo cache lapsed"; _warn "  /etc/modprobe.d: cannot list ($_w) — unmanaged 60-ry-* sweep skipped"; end # same sweep --check records
-    if test (count $_stale) -gt 0
-        set -l _sd (string replace -ra -- '[\x00-\x1f\x7f-\x9f\x{f680}-\x{f6ff}]|[^\x{0}-\x{10ffff}]' '?' /etc/modprobe.d/$_stale | string join -- ' ') # control bytes never reach the terminal; full paths: pacman -Qo reads a bare name against the cwd
-        _warn "  /etc/modprobe.d: unmanaged ry drop-in(s): $_sd — superseded by 60-ry-modules.conf; confirm each with pacman -Qo <path>, then remove"
-        _log "MODPROBE_STALE_DROPIN: count="(count $_stale)" files="(string join ',' -- $_stale | string collect)
-    end
-    _chk_file /etc/modprobe.d/60-ry-modules.conf; or return 0
-    test "$BLACKLIST_AMDXDNA" = true; and _chk_grep /etc/modprobe.d/60-ry-modules.conf 'blacklist amdxdna' 'amdxdna blacklisted'
 end
 function _verify_static_system --description "Verify resolved, logind, NM + dispatcher, regdom, BT, cpupower, sysctl, udev, modprobe, nftables"
     _echo "SYSTEM CONFIGURATION"; _echo "── resolved ──"
@@ -1839,15 +1878,23 @@ function _verify_static_user --description "Verify environment.d ENV_VARS, the M
             _chk_grep "$HOME/.config/MangoHud/MangoHud.conf" "$_hud" "" kv hash
         end
     end
+    test -r /etc/MangoHud.conf; and _warn "  /etc/MangoHud.conf: outranks the managed file — MangoHud reads only the first one it finds" # it looks there before ~/.config/MangoHud/MangoHud.conf, and passes over one this user cannot read
     _vsu_wireplumber
 end
 
 # ── VERIFY-STATIC: PACKAGES + SERVICES + SYNTAX ──
+function _vsp_installed --argument-names pkg --description "_vsp_required sub: OK for a package that pacman lists, or FAIL for an incomplete record of one, as ry-install judges it"
+    for _d in /var/lib/pacman/local/$pkg-*-*
+        string match -qr -- '/'(string escape --style=regex -- "$pkg")'-[^-/]+-[^-/]+\z' "$_d"; and _db_rec_cut "$_d"; or continue
+        _fail "  $pkg: incomplete pacman record (killed while unpacking it, or a full disk)"; _info "  ↳ Files may be missing — re-run ry-install, which installs it again or names the commands"; return 0
+    end
+    _ok "  $pkg: installed"
+end
 function _vsp_required --description "_verify_static_packages sub: Check PKGS_ADD + Vulkan pkgs against installed list in argv"
     _echo "── Required packages ──"
     for pkg in $PKGS_ADD
         if contains -- "$pkg" $argv
-            _ok "  $pkg: installed"
+            _vsp_installed "$pkg"
         else
             _fail "  $pkg: NOT INSTALLED"
         end
@@ -1856,7 +1903,7 @@ function _vsp_required --description "_verify_static_packages sub: Check PKGS_AD
         _echo "── Vulkan driver packages ──"
         for pkg in $EXPECTED_VULKAN_PKGS
             if contains -- "$pkg" $argv
-                _ok "  $pkg: installed"
+                _vsp_installed "$pkg"
             else
                 _fail "  $pkg: NOT INSTALLED (DXVK/VKD3D-Proton requires this)"; _info "  ↳ Install missing: re-run ry-install, which also replaces a build that conflicts with it, such as mesa-git" # pacman refuses to swap mesa-git for $pkg alone
             end
@@ -1875,13 +1922,13 @@ function _vsp_removed --description "_verify_static_packages sub: Check PKGS_DEL
 end
 function _vsp_pacman_conf --description "_verify_static_packages sub: Inspect IgnorePkg / ParallelDownloads in /etc/pacman.conf"
     _echo "── pacman.conf ──"
-    if not test -f /etc/pacman.conf; _warn "  /etc/pacman.conf not found"; return 0; end
+    if not test -f /etc/pacman.conf; _warn "  /etc/pacman.conf: not found"; return 0; end
     set -l _pc_sudo false # sudo read avoids false 'not set' on 0600 conf
     if not test -r /etc/pacman.conf
         if command -q sudo; and sudo -n test -r /etc/pacman.conf 2>/dev/null
             set _pc_sudo true
         else
-            _warn "  /etc/pacman.conf not readable (permissions drift; sudo unavailable or cache lapsed) — IgnorePkg/ParallelDownloads inspection skipped"
+            _warn "  /etc/pacman.conf: not readable (permissions drift; sudo unavailable or cache lapsed) — IgnorePkg/ParallelDownloads inspection skipped"
             _log "PACMAN_CONF_UNREADABLE: inspection skipped"; return 0
         end
     end
@@ -1907,22 +1954,22 @@ function _vsp_pacman_conf --description "_verify_static_packages sub: Inspect Ig
 end
 function _verify_static_packages --description "Verify PKGS_ADD, EXPECTED_VULKAN_PKGS, PKGS_DEL, pacman.conf"
     _echo "PACKAGES"; set -l _installed_pkgs
-    if not command -q pacman; _warn "  pacman not found — skipping package verification"; return 0; end
+    if not command -q pacman; _warn "  pacman absent — package checks skipped"; return 0; end
     set _installed_pkgs (_ry_pac_bounded false pacman -Qq 2>/dev/null); set -l _qq_rc $status # -Q takes no db.lck, but reads pacman.conf and its Include= files before the local db
     if test "$_qq_rc" -ne 0; and command -q sudo # pacman.conf or an Include= file only root reads: root's pacman-conf names DBPath, the user lists it with no config; a root pacman runs gpg, which can rewrite the keyring's trustdb
         set -l _dbp (_ry_pac_bounded true pacman-conf --config /etc/pacman.conf DBPath 2>/dev/null); and set _installed_pkgs (_ry_pac_bounded false pacman --config /dev/null --dbpath "$_dbp" -Qq 2>/dev/null); and set _qq_rc 0
     end
-    if test "$_qq_rc" -ne 0; set -l _why "pacman.conf or an Include= file unreadable or invalid, or the local database unreadable"; command -q sudo; and not sudo -n true 2>/dev/null; and set _why "sudo cache lapsed, so root's pacman-conf did not run"; set -q _RY_PAC_STALLED; and set _why "$_RY_PAC_STALLED"; _warn "  pacman -Qq failed (rc=$_qq_rc: $_why) — skipping package verification"; _log "VERIFY_PKGS_QQ_FAIL: pacman -Qq rc=$_qq_rc"; set -q _RY_PAC_STALLED; or _vsp_pacman_conf; return 0; end
+    if test "$_qq_rc" -ne 0; set -l _why "pacman.conf or an Include= file unreadable or invalid, or the local database unreadable"; command -q sudo; and not sudo -n true 2>/dev/null; and set _why "sudo cache lapsed, so root's pacman-conf did not run"; set -q _RY_PAC_STALLED; and set _why "$_RY_PAC_STALLED"; _warn "  pacman -Qq failed (rc=$_qq_rc: $_why) — package checks skipped"; _log "VERIFY_PKGS_QQ_FAIL: pacman -Qq rc=$_qq_rc"; set -q _RY_PAC_STALLED; or _vsp_pacman_conf; return 0; end
     _vsp_required $_installed_pkgs; _vsp_removed $_installed_pkgs; _vsp_pacman_conf
 end
-function _vssv_orphan_masks --description "_verify_static_services sub: Masked units the profile no longer declares"
+function _vssv_orphan_masks --description "_verify_static_services sub: Masked units absent from MASK"
     set -l _orphan (_ry_orphan_masked_units); test (count $_orphan) -eq 0; and return 0
     _info "  "(count $_orphan)" masked unit(s) not in MASK: $_orphan"
-    _info "  Admin-scope masks only (vendor masks filtered) — unmask any this profile masked under an earlier MASK"
+    _info "  ↳ Admin-scope masks only (vendor masks filtered) — unmask any this profile masked under an earlier MASK"
     _log "MASK_ORPHAN: count="(count $_orphan)" units="(string join ',' -- $_orphan)
 end
-function _verify_static_services --description "Verify masked services state"
-    _echo "SERVICES"; _echo "── Masked services ──"
+function _verify_static_services --description "Verify masked units state"
+    _echo "SERVICES"; _echo "── Masked units ──"
     for _svc in $MASK
         set -l _rec (_unit_state_padded $_svc)
         if test "$_rec[3]" = ERR_NO_DATA
@@ -1941,7 +1988,7 @@ function _verify_static_syntax --description "Validate mkinitcpio.conf bash synt
     _echo "SYNTAX VALIDATION"; _echo "── mkinitcpio hooks ──"
     if not test -r /etc/mkinitcpio.conf; and not sudo -n true 2>/dev/null; _warn "  /etc/mkinitcpio.conf: unreadable (sudo cache lapsed) — hook check skipped"; return 0; end
     _chk_bash_syntax /etc/mkinitcpio.conf "mkinitcpio builds no image" -O extglob; or return 0
-    set -l hooks_syntax_line (_ry_mkinitcpio_array HOOKS "" raw); or begin; _vsb_mki_unread $status; return 0; end
+    set -l hooks_syntax_line (_ry_mkinitcpio_array HOOKS raw); or begin; _vsb_mki_unread $status; return 0; end
     if test -n "$hooks_syntax_line"
         set -l _hooks (string replace -r -- '^HOOKS=.(.*).$' '$1' "$hooks_syntax_line" | string match -ar -- '(?:\x02[^\x03]*\x03|[^ \x02]+)+') # what bash expands, as $(...), is one word, its blanks included
         set -q _hooks[1]; or begin; _fail "  HOOKS is empty in mkinitcpio.conf — mkinitcpio builds no image (No hooks found)"; return 0; end
@@ -2019,14 +2066,14 @@ function _vsc_mismatch --argument-names dst sl expected actual note --descriptio
     return 0
 end
 
-# ── VERIFY-STATIC: BACKUPS + STRAYS + DRIVER (_verify_static_checksum + _ry_verify_static) ──
+# ── VERIFY-STATIC: BACKUPS + STRAYS + ORCHESTRATORS (_verify_static_checksum + _ry_verify_static) ──
 function _vsc_backups --description "_verify_static_checksum sub: .ry.bak and .ry.orig recovery copies non-empty, or of a file that was empty; live under _RY_BACKUP_DIR"
-    _echo "── Recovery copies ──"; set -l _present 0; set -l _empty; set -l _odd; set -l _absent; set -l _was_empty; set -l _lnk; set -l _foreign false
-    test -d "$_RY_BACKUP_DIR"; or test -L "$_RY_BACKUP_DIR"; and set -l _own (command stat -c '%u' -- "$_RY_BACKUP_DIR" 2>/dev/null) (command stat -L -c '%u' -- "$_RY_BACKUP_DIR" 2>/dev/null); for _uid in $_own; test "$_uid" = "$_MY_UID"; or set _foreign true; end # the link and its target, as ry-install judges them at its start
+    _echo "── Recovery copies ──"; set -l _present 0; set -l _empty; set -l _odd; set -l _absent; set -l _was_empty; set -l _lnk; set -l _own; set -l _foreign false
+    test -d "$_RY_BACKUP_DIR"; or test -L "$_RY_BACKUP_DIR"; and set _own (command stat -c '%u' -- "$_RY_BACKUP_DIR" 2>/dev/null) (command stat -L -c '%u' -- "$_RY_BACKUP_DIR" 2>/dev/null); for _uid in $_own; test "$_uid" = "$_MY_UID"; or set _foreign true; end # the link and its target, as ry-install judges them at its start
     for _dst in $_RY_BACKUP_TARGETS /etc/fstab # the only files ry-install backs up
         test "$_foreign" = true; and break
-        set -l _bk (_ry_bak_path "$_dst"); set -l _og (string replace -r -- '\.ry\.bak$' .ry.orig "$_bk"); set -l _e false
-        test -f (string replace -r -- '\.ry\.bak$' .ry.absent "$_bk"); and set -a _absent "$_dst" # ry-install created it: nothing to restore
+        set -l _bk (_ry_bak_path "$_dst"); set -l _sx (string escape --style=regex -- "$_RY_BACKUP_SUFFIX")'$'; set -l _og (string replace -r -- $_sx .ry.orig "$_bk"); set -l _e false
+        test -f (string replace -r -- $_sx .ry.absent "$_bk"); and set -a _absent "$_dst" # ry-install created it: nothing to restore
         test -f "$_og"; and not test -L "$_og"; and not test -s "$_og"; and set _e true; and set -a _was_empty "$_dst" # copied whole or not at all since 7.309.0, which added it: the file was empty
         for _cand in $_bk $_og # the latest copy, and the first, which the uninstall restores
             if test -L "$_cand"; set -a _lnk "$_cand"; continue; end # a link is no copy: ry-install replaces a .ry.bak link and keeps a .ry.orig one that resolves, and a restore follows it
@@ -2100,7 +2147,7 @@ function _vsc_strays --description "_verify_static_checksum sub: Unmanaged files
         end
     end
     if test "$_qo_ok" = false # no owner read: every candidate prints as Stray:, package files included
-        set -l _why "pacman.conf or an Include= file unreadable or invalid, or the local database unreadable"; command -q sudo; and not sudo -n true 2>/dev/null; and set _why "sudo cache lapsed, so root's pacman-conf did not run"; set -q _RY_PAC_STALLED; and set _why "$_RY_PAC_STALLED"; command -q pacman; or set _why "pacman not found"
+        set -l _why "pacman.conf or an Include= file unreadable or invalid, or the local database unreadable"; command -q sudo; and not sudo -n true 2>/dev/null; and set _why "sudo cache lapsed, so root's pacman-conf did not run"; set -q _RY_PAC_STALLED; and set _why "$_RY_PAC_STALLED"; command -q pacman; or set _why "pacman absent"
         _warn "  Package ownership unread ($_why) — Stray rows may include package files"; _log "STRAY_SWEEP_OWNER_UNREAD: reason=$_why"
     end
     set -l _n 0
@@ -2179,7 +2226,7 @@ function _svc_chk_expected --description "_check_phase_units sub: EXPECTED_SERVI
         if test "$load" = ERR_NO_DATA
             _log "CHECK_PREFLIGHT: cannot determine state for $unit (systemctl error)"; return $EXIT_PREFLIGHT
         else if test "$load" = not-found
-            if contains -- (string replace -r -- '\.[^.]*$' '' "$unit") $PKGS_ADD # a unit named for a PKGS_ADD package: -Syu installs it
+            if contains -- (string replace -r -- '\.[^.]*$' '' "$unit") $PKGS_ADD # a unit named for a PKGS_ADD package, which -Syu installs if absent; a unit lost from an installed package takes a reinstall by hand
                 _check_drift CHECK_UNIT_DRIFT "unit=$unit load=not-found expected=loaded"
             else
                 _log "CHECK_UNIT_NOT_INSTALLED: unit=$unit (--verify WARNs; a re-run does not install it)"
@@ -2273,7 +2320,8 @@ function _ry_do_check --description "Silent drift probe: managed files, cmdline,
     _log_section "CHECK START"
     set -l _stale (_ry_stale_ry_dropins) # sudo -n only when modprobe.d is unlistable: runs before the gate
     test (count $_stale) -gt 0; and _log "MODPROBE_STALE_DROPIN: count="(count $_stale)" files="(string join ',' -- $_stale | string collect)
-    if not command -q sudo; or not sudo -n true 2>/dev/null; _log "CHECK_PREFLIGHT: sudo not cached"; _log_section "CHECK END"; return $EXIT_PREFLIGHT; end
+    if not command -q sudo; _log "CHECK_PREFLIGHT: sudo not available"; _log_section "CHECK END"; return $EXIT_PREFLIGHT; end
+    if not sudo -n true 2>/dev/null; _log "CHECK_PREFLIGHT: sudo not cached"; _log_section "CHECK END"; return $EXIT_PREFLIGHT; end
     if not command -q systemctl; _log "CHECK_PREFLIGHT: systemctl not available"; _log_section "CHECK END"; return $EXIT_PREFLIGHT; end
     _check_record_orphans # observations only, before any phase can bail
     set -g _RY_CHECK_DRIFT 0; set -l _rc 0
@@ -2293,7 +2341,7 @@ end
 # ── VERIFY-RUNTIME: KERNEL CMDLINE + PARAM ACCEPTANCE + GPU + CPU ──
 function _vrk_cmdline --description "_verify_runtime_kparams sub: /proc/cmdline token check"
     _echo "KERNEL CMDLINE"
-    set -l cmdline (command cat -- /proc/cmdline 2>/dev/null); or begin; _warn "  /proc/cmdline unreadable — live kernel tokens unverified"; return 0; end # --check exits 3 on it, 10 if drift was already found
+    set -l cmdline (command cat -- /proc/cmdline 2>/dev/null); or begin; _warn "  /proc/cmdline: unreadable — live kernel tokens unverified"; return 0; end # --check exits 3 on it, 10 if drift was already found
     for param in $KERNEL_PARAMS rw
         set -l _x (_kp_last "$cmdline" "$param")
         switch $status
@@ -2326,11 +2374,12 @@ function _vrk_param_rejects --description "_verify_runtime_kparams sub: Kernel p
         for _p in $KERNEL_PARAMS
             set -l _parts (string split -m1 '=' -- "$_p"); set -l _key $_parts[1]; set -l _val ""; test (count $_parts) -gt 1; and set _val $_parts[2]
             set -l _kre (string escape --style=regex -- "$_key") # dots and dashes count as token chars
-            set -l _fre '^(Malformed early option \''$_kre'\'|[^:]+: (Unknown parameter |`.*\' (invalid|too large) for parameter )`'$_kre'\'|Unknown kernel command line parameters "(.* )?'$_kre'(=[^ ]*)?( .*)?", will be passed to user space\.)$' # init/main.c and kernel/params.c formats, whole message
+            set -l _vre (string escape --style=regex -- "$_val" | string replace -r -- ',(.*)' '(,$1)?'); set -l _tre "$_kre"; test (count $_parts) -gt 1; and set _tre "$_kre=$_vre"; test "$_key" = split_lock_detect; and set _tre "$_kre(=[^ ]*)?" # the kernel quotes the value it refused, an array's up to the first comma: another value of the key is no rejection of this token; split_lock_detect is listed whatever its value
+            set -l _fre '^(Malformed early option \''$_kre'\'|[^:]+: (Unknown parameter |`'"$_vre"'\' (invalid|too large) for parameter )`'$_kre'\'|Unknown kernel command line parameters "(.* )?'"$_tre"'( .*)?", will be passed to user space\.)$' # init/main.c and kernel/params.c formats, whole message
             set -l _mre; set -l _kp (string split -m1 . -- "$_key") # a loaded module prints mod: ... 'param'
             if test (count $_kp) -eq 2
                 set -l _m (string escape --style=regex -- $_kp[1]); set -l _q (string escape --style=regex -- $_kp[2])
-                set _mre '(^|[^A-Za-z0-9_.-])'$_m': .*[`\'"]'$_q'[`\'"]'; set _fre $_fre'|^'$_m': (unknown parameter \''$_q'\' ignored|(Unknown parameter |`.*\' (invalid|too large) for parameter )`'$_q'\')$' # kernel/module/main.c too
+                set _mre '(^|[^A-Za-z0-9_.-])'$_m': .*[`\'"]'$_q'[`\'"]'; set _fre $_fre'|^'$_m': (unknown parameter \''$_q'\' ignored|(Unknown parameter |`'"$_vre"'\' (invalid|too large) for parameter )`'$_q'\')$' # kernel/module/main.c too
             end
             if string match -qr -- "$_fre" "$_line" # a FAIL needs the kernel's own format: any user can log text that names a token
                 if test "$_key" = split_lock_detect; and string match -q -- '*passed to user space*' "$_line" # sld_setup() reads it raw; older kernels still list it
@@ -2341,19 +2390,19 @@ function _vrk_param_rejects --description "_verify_runtime_kparams sub: Kernel p
                     contains -- "$_p" $_hit; or set -a _hit "$_p"
                 end
             else if string match -qr -- '(^|[^A-Za-z0-9_.-])'$_kre'([^A-Za-z0-9_.-]|$)' "$_line"; or begin; test -n "$_mre"; and string match -qr -- "$_mre" "$_line"; end; or begin; test -n "$_val"; and begin; string match -q -- "*'$_val'*" "$_line"; or string match -q -- "*\"$_val\"*" "$_line"; end; end
-                contains -- "$_p" $_maybe; or set -a _maybe "$_p" # outside those formats: names the token or quotes its value
+                contains -- "$_p" $_maybe; or set -a _maybe "$_p" # outside those formats, or another value in them: names the token or quotes its value
             end
         end
     end
     set -l _mv; for _x in $_maybe; contains -- "$_x" $_hit $_raw; or set -a _mv "$_x"; end; set _maybe $_mv # FAILed or read raw: no confirm WARN
     if test (count $_hit) -gt 0
-        _fail "  Kernel REJECTED managed token(s): "(string join ',' -- $_hit)" — inert; drop or correct them"; _log "KPARAM_REJECTED: tokens="(string join ',' -- $_hit)
+        _fail "  Kernel REJECTED managed token(s): $_hit — without effect, or their module does not load; drop or correct them"; _log "KPARAM_REJECTED: tokens="(string join ',' -- $_hit)
     end
     if test (count $_maybe) -gt 0
-        _warn "  Parser complaint names or quotes the value of: "(string join ',' -- $_maybe)" — read the log lines and confirm"
+        _warn "  Parser complaint names or quotes the value of: $_maybe — read the log lines and confirm"
         _log "KPARAM_REJECT_VALUE_MATCH: tokens="(string join ',' -- $_maybe)
     end
-    test (count $_raw) -gt 0; and begin; _info "  Read raw at boot, listed as unknown by older kernels: "(string join ',' -- $_raw); _log "KPARAM_RAW_READ: tokens="(string join ',' -- $_raw); end
+    test (count $_raw) -gt 0; and begin; _info "  Read raw at boot, listed as unknown by older kernels: $_raw"; _log "KPARAM_RAW_READ: tokens="(string join ',' -- $_raw); end
     set -l _un (math (count $_susp) - $_rawl); test (count $_hit) -eq 0; and test (count $_maybe) -eq 0; or return 0 # _un: lines naming no managed token, or another token beside a raw-read one
     if test "$_un" -gt 0
         _info "  $_un parser complaint(s) in the ring buffer, none rejecting a managed token"; _log "KPARAM_REJECT_UNRELATED: count=$_un"
@@ -2394,7 +2443,7 @@ function _vrk_cpu_state --description "_verify_runtime_kparams sub: CPU governor
                 if test "$pipestatus[1]" -ne 0; set -a _unread (string replace -r '.*/cpu(\d+)/.*' 'cpu$1' -- "$_d"); continue; end # offline CPU: EBUSY
                 set _n (math $_n + 1); test "$_v" = "$_a[2]"; or set -a _bad (string replace -r '.*/cpu(\d+)/.*' 'cpu$1' -- "$_d")":$_v"
             end
-            if test "$_attr" = energy_performance_preference:default; and test (count $_bad) -eq "$_n" # the driver shows the level or number it set for default, never default
+            if test "$_attr" = energy_performance_preference:default; and test (count $_bad) -eq "$_n" # the driver shows the level it set for default, never default; a value with no level name reads as a number from 7.4 on, as an error before
                 set -l _u (string match -rg -- '^cpu\d+:(\w+)(?: cpu\d+:\1)*$' "$_bad"); and set _bad; or set _u "default, one value on every policy"; set _a[2] "$_u"
             end
             set -q _unread[1]; and _warn "  $_a[1]: unreadable on $_unread"
@@ -2410,12 +2459,13 @@ function _vrk_cpu_state --description "_verify_runtime_kparams sub: CPU governor
     _echo "── amd_pstate / CPU boost ──"; set -l _aps (_vrkm_kp_value amd_pstate); test -n "$_aps"; and _chk_sysfs_eq /sys/devices/system/cpu/amd_pstate/status "$_aps" "amd_pstate status"
     _chk_sysfs_eq /sys/devices/system/cpu/amd_pstate/prefcore enabled "amd_pstate prefcore"
     _chk_sysfs_eq /sys/devices/system/cpu/amd_pstate/dynamic_epp disabled "amd_pstate dynamic_epp" # 7.1-7.2 only; 7.3 folds it into per-CPU EPP dynamic
-    _chk_sysfs_eq /sys/devices/system/cpu/cpufreq/boost 1 "CPU boost"
+    set -l _off (command grep -lsx -- 0 $_cpu_dirs/boost </dev/null | string replace -r '.*/cpu(\d+)/.*' 'cpu$1:0') # amd-pstate sets the common switch to 1 whatever the firmware allows; a policy's own file says 0 where its boost is off
+    if set -q _off[1]; _fail "  CPU boost: "(count $_off)" of "(count $_cpu_dirs)" policies diverge: $_off (expected: 1)"; else; _chk_sysfs_eq /sys/devices/system/cpu/cpufreq/boost 1 "CPU boost"; end
 end
 
 # ── VERIFY-RUNTIME: MODULE STATE (_vrk_module_state + ITS _vrkm_* SUBS) ──
-function _vrkm_kp_value --argument-names key --description "_vrkm_module_params and _vrk_cpu_state sub: Value of the KERNEL_PARAMS token named key"
-    set -l _kre (string escape --style=regex -- "$key"); set -l _v (string match -rg -- "^$_kre=(.*)\$" $KERNEL_PARAMS); test -n "$_v"; and printf '%s\n' "$_v[1]"
+function _vrkm_kp_value --argument-names key --description "_vrkm_module_params, _vrkm_amdgpu, and _vrk_cpu_state sub: Value of the last KERNEL_PARAMS token named key, the one the kernel uses"
+    set -l _kre (string escape --style=regex -- "$key"); set -l _v (string match -rg -- "^$_kre=(.*)\$" $KERNEL_PARAMS); test -n "$_v"; and printf '%s\n' "$_v[-1]"
 end
 function _vrkm_param_assert --argument-names mp path want kind --description "_vrkm_module_params and _vrkm_amdgpu sub: Assert one module_param by kind — bracketed list, bool Y/N, or exact"
     set -l _bool_params zswap.enabled btusb.enable_autosuspend mt7925e.disable_aspm # bool module_params read Y/N; integers compare exactly
@@ -2436,7 +2486,7 @@ function _vrkm_param_assert --argument-names mp path want kind --description "_v
     end
 end
 function _vrkm_module_params --description "_vrk_module_state sub: Tokens vs /sys/module + kernel.watchdog; expectations from KERNEL_PARAMS"
-    for _mp in usbcore.autosuspend nvme_core.default_ps_max_latency_us zswap.enabled btusb.enable_autosuspend mt7925e.disable_aspm pcie_aspm.policy ipv6.disable processor.max_cstate # sysfs-readable module_params among the managed tokens
+    for _mp in btusb.enable_autosuspend ipv6.disable mt7925e.disable_aspm nvme_core.default_ps_max_latency_us pcie_aspm.policy processor.max_cstate usbcore.autosuspend zswap.enabled # sysfs-readable module_params among the managed tokens
         set -l _want (_vrkm_kp_value "$_mp"); test -n "$_want"; or continue # token absent: nothing to assert
         set -l _path /sys/module/(string replace -a -- '-' '_' (string replace -r '\.[^.]*$' '' -- "$_mp"))/parameters/(string replace -r '^[^.]*\.' '' -- "$_mp")
         _vrkm_param_assert "$_mp" "$_path" "$_want"
@@ -2451,7 +2501,7 @@ function _vrkm_amdgpu --description "_vrk_module_state sub: Check amdgpu paramet
     end
     test (count $_pairs) -eq 0; and return 0 # no amdgpu.* module params in KERNEL_PARAMS
     for pair in $_pairs
-        set -l _p (string split -m1 ':' -- "$pair"); set -l pname $_p[1]; set -l expected $_p[2]; set -l ppath /sys/module/amdgpu/parameters/$pname
+        set -l _p (string split -m1 ':' -- "$pair"); set -l pname $_p[1]; set -l expected (_vrkm_kp_value amdgpu.$pname); set -l ppath /sys/module/amdgpu/parameters/$pname
         set -l sysfs_val (_chk_sysfs_read "$ppath" amdgpu.$pname); or continue # no value: logged or warned there
         if contains -- "$sysfs_val" Y N; _vrkm_param_assert amdgpu.$pname "$ppath" "$expected" bool; continue; end # only a bool reads Y or N
         set -l sysfs_val_dec (_int_dec "$sysfs_val"); set -l expected_dec (_int_dec "$expected") # amdgpu emits hex or decimal
@@ -2465,7 +2515,7 @@ end
 function _vrkm_blacklist --description "_vrk_module_state sub: Scan module_blacklist= from KERNEL_PARAMS"
     set -l _bl_mods
     for _kp in $KERNEL_PARAMS
-        if string match -q 'module_blacklist=*' -- "$_kp"; set _bl_mods (string split ',' -- (string replace 'module_blacklist=' '' -- "$_kp")); break; end
+        if string match -q 'module_blacklist=*' -- "$_kp"; set _bl_mods (string split ',' -- (string replace 'module_blacklist=' '' -- "$_kp")); end # the kernel takes the last one
     end
     if test (count $_bl_mods) -eq 0; _info "  No module_blacklist= entry in KERNEL_PARAMS"; return 0; end
     if not command -q lsmod; _warn "  module_blacklist: lsmod absent — cannot verify load state"; return 0; end
@@ -2505,7 +2555,7 @@ function _vrk_module_state --description "_verify_runtime_kparams sub: Module pa
     set -l _nvme_bdevs (command find /sys/block -mindepth 1 -maxdepth 1 -name 'nvme*n*' 2>/dev/null | path sort)
     if test (count $_nvme_bdevs) -eq 0; _info "  No NVMe block device present"; end
     for _bdev in $_nvme_bdevs
-        _chk_sysfs_match "$_bdev/queue/scheduler" '\[none\]' "io-sched "(command basename -- "$_bdev") "[none] selected"
+        _chk_sysfs_match "$_bdev/queue/scheduler" '\[none\]' "I/O scheduler "(command basename -- "$_bdev") "[none] selected"
     end
     _echo "── Blacklisted modules ──"; _vrkm_blacklist; _vrkm_blacklist_modprobe
 end
@@ -2538,12 +2588,12 @@ function _vrsv_nft_assert_ping --argument-names fix --description "_vrsv_chk_nft
     if string match -qr -- '(^|\s)icmp type (echo-request|\{[^}]*\becho-request\b[^}]*\})\s(.*\s)?accept(\s|$)' $_chain # per line: the icmpv6 rule's echo-request must not pass for IPv4
         _ok "  nftables: live IPv4 ping (echo-request) accept present"
     else
-        _warn "  nftables: live input chain has no IPv4 icmp echo-request accept — inbound ping blocked until $fix"
+        _warn "  nftables: live input chain has no IPv4 icmp echo-request accept — inbound ping may be blocked until $fix" # may: a rule for all of ICMP, as in the nftables package's own file, lets it in
     end
 end
 function _vrsv_chk_nftables --argument-names label rec_str --description "_vrsv_sys_units sub: Check nftables.service: oneshot reads inactive after clean load"
     set -l rec (string split ':' -- "$rec_str")
-    if test "$rec[1]" = not-found; _warn "  $label: not installed"; return 0; end
+    if test "$rec[1]" = not-found; _fail "  $label: not installed"; _info "  ↳ Install missing: "(_hand_sudo)" pacman -Syu nftables"; return 0; end # drift for --check too: the next boot loads no ruleset
     if test "$rec[1]" = ERR_NO_DATA; _warn "  $label: systemctl state unavailable (absent or no running manager) — cannot verify"; return 0; end
     set -l _nft_probe_ok false; command -q nft; and sudo -n true 2>/dev/null; and set _nft_probe_ok true; set -l _nl 1 # _nl: the live-ruleset probe's rc
     set -l _fix "sudo systemctl restart $label"; test "$rec[3]" = enabled; or set _fix "sudo systemctl enable $label && $_fix" # restart leaves a disabled unit disabled, a --runtime mask hides that state, and enable --now leaves an active unit as it is
@@ -2552,7 +2602,7 @@ function _vrsv_chk_nftables --argument-names label rec_str --description "_vrsv_
     if contains -- "$rec[2]" active reloading refreshing
         _vrsv_chk_active_enabled $label "$rec_str"
         if test "$_nft_probe_ok" = false # the inactive path reports the same gaps
-            command -q nft; and _warn "  $label: active — sudo cache lapsed, live ruleset unverifiable"; or _warn "  $label: active but nft(8) absent — live ruleset unverifiable"
+            command -q nft; and _warn "  $label: active — sudo cache lapsed, live ruleset unverifiable"; or _fail "  $label: active but nft(8) absent — live ruleset unverifiable"
             return 0
         end
         _nft_input_drop_live; set _nl $status # live ruleset asserted on both unit-state paths
@@ -2590,37 +2640,28 @@ function _vrsv_chk_nftables --argument-names label rec_str --description "_vrsv_
 end
 function _vrsv_chk_resolved --argument-names rec_str --description "_vrsv_sys_units sub: Check systemd-resolved active + persistent state"
     set -l rec (string split ':' -- "$rec_str")
-    if not test -f /etc/systemd/resolved.conf.d/99-cachyos-resolved.conf; and not sudo -n test -f /etc/systemd/resolved.conf.d/99-cachyos-resolved.conf 2>/dev/null # a 0700 conf.d hides it from this user
-        test -x /etc/systemd/resolved.conf.d; or not test -e /etc/systemd/resolved.conf.d; or sudo -n true 2>/dev/null; or begin; _warn "  systemd-resolved: sudo cache lapsed — cannot verify"; return 0; end
+    if contains -- "$rec[2]" active reloading refreshing; and not test -f /etc/systemd/resolved.conf.d/99-cachyos-resolved.conf; and not sudo -n test -f /etc/systemd/resolved.conf.d/99-cachyos-resolved.conf 2>/dev/null # a 0700 conf.d hides it from this user; a unit that is down gets its row without the drop-in too, as _vrsv_live_conf expects
+        test -x /etc/systemd/resolved.conf.d; or not test -e /etc/systemd/resolved.conf.d; or sudo -n true 2>/dev/null; or begin; _warn "  systemd-resolved.service: sudo cache lapsed — cannot verify"; return 0; end
         _log "RESOLVED_RUNTIME_SKIP: managed drop-in absent (the static check reports it)"; return 0
     end
-    if test "$rec[1]" = not-found; _warn "  systemd-resolved: not installed"; return 0; end
-    if test "$rec[1]" = ERR_NO_DATA; _warn "  systemd-resolved: systemctl state unavailable (absent or no running manager) — cannot verify"; return 0; end
+    if test "$rec[1]" = not-found; _warn "  systemd-resolved.service: not installed"; return 0; end
+    if test "$rec[1]" = ERR_NO_DATA; _warn "  systemd-resolved.service: systemctl state unavailable (absent or no running manager) — cannot verify"; return 0; end
     if not contains -- "$rec[2]" active reloading refreshing
         set -l _st "$rec[2]"; set -l _exp active; contains -- "$rec[3]" enabled static; or begin; set _st "$_st and $rec[3]"; set _exp "active and enabled"; end
-        _fail "  systemd-resolved: $_st (expected: $_exp — DNS may be broken)"
+        _fail "  systemd-resolved.service: $_st (expected: $_exp — DNS may be broken)"
     else if contains -- "$rec[3]" enabled static
-        _ok "  systemd-resolved: active ($rec[3])"
+        _ok "  systemd-resolved.service: active ($rec[3])"
     else
-        _warn "  systemd-resolved: active but $rec[3] ("(_vrsv_boot_note "$rec[3]" systemd-resolved.service "will not persist across boots")")"
+        _warn "  systemd-resolved.service: active but $rec[3] ("(_vrsv_boot_note "$rec[3]" systemd-resolved.service "will not persist across boots")")"
     end
 end
 function _vrsv_chk_cpupower --argument-names rec_str --description "_vrsv_sys_units sub: Check cpupower.service (RemainAfterExit oneshot reads active)"
     set -l rec (string split ':' -- "$rec_str")
     if test "$rec[1]" = not-found; _warn "  cpupower.service: not installed"; _info "  ↳ Install missing: "(_hand_sudo)" pacman -Syu cpupower"; return 0; end
-    if test "$rec[1]" = ERR_NO_DATA; _warn "  cpupower.service: systemctl state unavailable (absent or no running manager) — cannot verify"; return 0; end
-    if contains -- "$rec[2]" active reloading refreshing
-        if test "$rec[3]" = enabled
-            _ok "  cpupower.service: $rec[2] (enabled)"
-        else
-            _fail "  cpupower.service: $rec[2] but $rec[3] (expected: enabled — "(_vrsv_boot_note "$rec[3]" cpupower.service "will not persist across boots")")"
-        end
-        return 0
-    end
     _vrsv_chk_active_enabled cpupower.service "$rec_str"
 end
 
-# ── VERIFY-RUNTIME: SERVICE STATE (SYSTEM UNITS, WI-FI, FIREWALL POSTURE, MASK INACTIVE) ──
+# ── VERIFY-RUNTIME: SERVICE STATE (SYSTEM UNITS, MASK INACTIVE) ──
 function _vrsv_sys_units --description "_verify_runtime_services sub: Check conf.d-implied + EXPECTED_SERVICES (per-unit dispatch)"
     set -l sys_units (_implicit_confd_units)
     for _e in $EXPECTED_SERVICES; contains -- $_e $sys_units; or set -a sys_units $_e; end
@@ -2643,107 +2684,6 @@ function _vrsv_sys_units --description "_verify_runtime_services sub: Check conf
                 end
             case '*'
                 _vrsv_chk_active_enabled $_u "$_rec"
-        end
-    end
-end
-function _vrsv_wifi_nm_backend --description "_vrsv_wifi sub: Verify NM effective wifi.backend vs NM_WIFI_BACKEND"
-    if not command -q NetworkManager
-        _info "  NetworkManager binary absent — backend check skipped"; return 0
-    end
-    if test -p /etc/NetworkManager/nm-system-settings.conf # NM tries this deprecated file before NetworkManager.conf: the open waits on a FIFO for a writer; any other non-regular file there it skips with a warning
-        _fail "  NetworkManager effective wifi.backend: /etc/NetworkManager/nm-system-settings.conf is a FIFO (NetworkManager may not start)"; return 0
-    end
-    for _c in /etc/NetworkManager/NetworkManager.conf {/usr/lib,/run,/etc}/NetworkManager/conf.d/{*,.*,}.conf # NM opens each before it refuses a non-regular one: the open waits on a FIFO for a writer; it reads every conf.d name that ends in .conf, a hidden one or .conf itself included, which * skips
-        test -e "$_c" -a ! -f "$_c"; or continue
-        set -l _hid false; for _h in (string replace -r -- '^/(usr/lib|run)/' /etc/ "$_c") (string replace -- /usr/lib/ /run/ "$_c"); test "$_h" = "$_c"; and continue; test -e "$_h" -o -L "$_h"; or sudo -n test -e "$_h" -o -L "$_h" 2>/dev/null; and set _hid true; end; test "$_hid" = true; and continue # shadowed: NM reads a conf.d name from /etc, else from /run, else from /usr/lib, and opens only that one
-        _fail "  NetworkManager effective wifi.backend: "(string replace -ra -- '[\x00-\x1f\x7f-\x9f\x{f680}-\x{f6ff}]|[^\x{0}-\x{10ffff}]' '?' "$_c")" is not a regular file (NetworkManager may not start)"; return 0
-    end
-    set -l _secs (_as true timeout --foreground --kill-after=1 5 NetworkManager --print-config --intern-config= 2>/dev/null | command awk '/^\[/ { s = $0; if (/^\[device/ && s != "[device]") o[++n] = s; next } /^match-device=/ && (/except:/ || !/(^match-device=|[^\\\\][,;])[[:space:]]*(type:wifi|(interface-name:~?)?\*)[[:space:]]*([,;]|$)/) { m[s] = 1 } /^stop-match=/ && tolower($0) ~ /=(1|yes|true|on)[[:space:]]*$/ && !(s in v) { v[s] = "wpa_supplicant" } sub(/^wifi\.backend=/, "") { sub(/[[:space:]]+$/, ""); v[s] = $0 } END { o[++n] = "[device]"; for (i = 1; i <= n; i++) if (o[i] in v) print (o[i] in m) o[i] v[o[i]] }' | string replace -ra -- '[\x00-\x1f\x7f-\x9f\x{f680}-\x{f6ff}]|[^\x{0}-\x{10ffff}]' '?'); set -l _nm_rc $pipestatus[1] # --intern-config=: as root, NM creates a missing or rewrites a stale intern file; wifi.backend is never stored there. One line per device section that sets it, in NM's lookup order: the named ones as printed, then [device]; a leading 1: its match-device can leave a Wi-Fi device out; a stop-match one without the key leaves NM's default
-    if test "$_nm_rc" -ne 0 # rc 7: a conf file fails to parse, as the next NM start would
-        if not sudo -n true 2>/dev/null; _warn "  NetworkManager effective wifi.backend: sudo cache lapsed — cannot determine"; return 0; end
-        if contains -- "$_nm_rc" 124 137; _fail "  NetworkManager effective wifi.backend: NetworkManager --print-config gave no answer within 5 s, as when a file it reads is a FIFO (NetworkManager may not start)"; return 0; end # one this user cannot see: the tests above miss it
-        _fail "  NetworkManager effective wifi.backend: NetworkManager --print-config rc=$_nm_rc (a config file is unreadable or invalid — NetworkManager may not start)"; return 0
-    end
-    set -l _want (string lower -- "$NM_WIFI_BACKEND"); set -l _sec ""; set -l _rest ""; set -l _eff # NM ignores the case of the value
-    for _l in $_secs
-        set -l _f (string match -rg -- '^(.)(\[[^]]*\])(.*)$' "$_l"); set _eff $_f[3]; test -n "$_eff"; or set _eff "an empty value" # NM takes its default only for an unset key
-        if test "$_f[1]" = 0; set _sec $_f[2]; break; end # it holds for every Wi-Fi device left
-        test (string lower -- "$_eff") = "$_want"; or begin; _warn "  NetworkManager effective wifi.backend: $_eff for the devices $_f[2] matches (expected: $NM_WIFI_BACKEND)"; set _rest " for any other device"; end
-    end
-    if test -z "$_sec"
-        _info "  NetworkManager effective wifi.backend: unset$_rest (NetworkManager default is wpa_supplicant)"
-        test "$_want" != wpa_supplicant; and _fail "  NetworkManager effective wifi.backend: expected $NM_WIFI_BACKEND, none configured (drop-in not active)"
-    else if test (string lower -- "$_eff") = "$_want"
-        _ok "  NetworkManager effective wifi.backend: $_eff$_rest"
-    else
-        set -l _from ""; test "$_sec" = "[device]"; or set _from " from $_sec"; _fail "  NetworkManager effective wifi.backend: $_eff$_from$_rest (expected: $NM_WIFI_BACKEND)"
-    end
-end
-function _vrsv_fw_posture --description "_verify_runtime_services sub: Firewall posture (ufw unit state + live nft rule count; info only)"
-    _echo "── Firewall posture ──"; set -l _ufw; command -q systemctl; and set _ufw (command systemctl is-active -- ufw.service 2>/dev/null | string trim --); test -n "$_ufw"; or set _ufw unknown
-    set -l _nft n/a # n/a=nft absent, unknown=sudo lapse or nft failed, else count
-    if command -q nft
-        if sudo -n true 2>/dev/null
-            set _nft (_as true env LC_ALL=C nft -a list ruleset 2>/dev/null | command grep -E -- '# handle [0-9]+$' | command grep -cvE -- '\{ # handle [0-9]+$'); set -l _nps $pipestatus
-            test "$_nps[1]" -eq 0; and string match -qr '^\d+$' -- "$_nft"; or set _nft unknown # grep -c prints 0 on empty input: trust it only when nft ran
-        else
-            set _nft unknown
-        end
-    end
-    _info "  Firewall posture: ufw=$_ufw nft_rules=$_nft"
-end
-function _vrsv_wifi_powersave --argument-names ifc --description "_vrsv_wifi sub: Live Wi-Fi power save (iw) vs NM_WIFI_POWERSAVE on a connected device"
-    test -n "$ifc"; and contains -- "$NM_WIFI_POWERSAVE" 2 3; or return 0 # 0 and 1 leave the driver's state alone
-    if not command -q iw; _info "  Wi-Fi power save: iw(8) absent — cannot query (wifi.powersave=$NM_WIFI_POWERSAVE)"; return 0; end
-    set -l _want off; test "$NM_WIFI_POWERSAVE" = 3; and set _want on
-    set -l _ps (command env LC_ALL=C iw dev $ifc get power_save 2>/dev/null | string match -rg -- '^Power save: (on|off)$')
-    if test "$_ps" = "$_want"
-        _ok "  Wi-Fi power save: $_ps (wifi.powersave=$NM_WIFI_POWERSAVE live)"
-    else if test -n "$_ps"
-        _warn "  Wi-Fi power save: $_ps (expected: $_want) — restart NetworkManager to apply wifi.powersave=$NM_WIFI_POWERSAVE; else the connection profile sets its own powersave"
-    else
-        _info "  Wi-Fi power save: iw dev $ifc get power_save gave no state — cannot query"
-    end
-end
-function _vrsv_wifi --description "_verify_runtime_services sub: Wi-Fi + NM backend + NM state + power save + P2P device"
-    _echo "WIFI STATE"
-    if test "$_RY_PROFILE_USES_WIFI_BACKEND" = false
-        _info "  NetworkManager not managed — skipping Wi-Fi state checks"; return 0
-    end
-    set -l wlan_iface ""
-    for iface in /sys/class/net/*/wireless
-        if test -d "$iface"; set wlan_iface (command basename -- (command dirname -- "$iface")); break; end
-    end
-    if test -n "$wlan_iface"
-        _ok "  Wi-Fi interface: $wlan_iface"
-    else
-        _warn "  Wi-Fi interface: NOT DETECTED"
-    end
-    _vrsv_wifi_nm_backend
-    if command -q nmcli
-        set -l nm_wifi_enabled (_ry_bounded env LC_ALL=C nmcli -t -f WIFI general 2>/dev/null | string trim --); set -l _nrc $pipestatus[1]
-        if test "$_nrc" -eq 124; _warn "  NetworkManager Wi-Fi state: nmcli gave no answer within 5 s — radio, device, and P2P unverified"; return 0; end # a hung NetworkManager reads active in the unit row
-        if test "$_nrc" -ne 0; _info "  NetworkManager Wi-Fi state: nmcli failed (rc=$_nrc; NetworkManager may not be running) — radio, device, and P2P unverified"; return 0; end # the unit row counts it
-        test -n "$nm_wifi_enabled"; and _info "  NetworkManager Wi-Fi radio: $nm_wifi_enabled"
-        set -l _devs (_ry_bounded env LC_ALL=C nmcli -t -f TYPE,STATE,DEVICE device 2>/dev/null); set _nrc $status
-        if test "$_nrc" -ne 0; set -l _why "nmcli failed (rc=$_nrc; NetworkManager may not be running)"; test "$_nrc" -eq 124; and set _why "nmcli gave no answer within 5 s"; _warn "  NetworkManager Wi-Fi state: $_why — device and P2P unverified"; return 0; end # NetworkManager stopped or hung after the unit row read active
-        set -l wifi_state (string match -rg -- '^wifi:([^:]*):' $_devs)[1]
-        if test "$wifi_state" = connected
-            _ok "  Wi-Fi device: connected"; _vrsv_wifi_powersave (string match -rg -- '^wifi:connected:(.+)$' $_devs)[1] # the connected device: with two adapters, the glob's first may be idle
-        else if test -n "$wifi_state"; and string match -qr -- '^ethernet:connected' $_devs # as the connections row: a wired-only host is not a Wi-Fi fault
-            _info "  Wi-Fi device: $wifi_state (a wired link is connected)"
-        else if test -n "$wifi_state"
-            _warn "  Wi-Fi device: $wifi_state (not connected)"
-        end
-        if test -n "$wlan_iface"
-            set -l _p2p (string match -rg -- '^[^:]*:([^:]*):p2p-dev-'(string escape --style=regex -- "$wlan_iface")'$' $_devs)[1]
-            if string match -q -- '*unmanaged*' "$_p2p"
-                _ok "  p2p-dev-$wlan_iface: unmanaged"
-            else if test -n "$_p2p"
-                _fail "  p2p-dev-$wlan_iface: $_p2p (expected: unmanaged — restart NetworkManager)"
-            else
-                _info "  p2p-dev-$wlan_iface: not listed by NetworkManager"
-            end
         end
     end
 end
@@ -2803,11 +2743,11 @@ end
 # ── VERIFY-RUNTIME: USER-SCOPE UNITS ──
 function _vrsv_user_units --description "_verify_runtime_services sub: Check plasma-powerdevil not failed; other failed user units warn"
     _echo "── User units (runtime) ──"
-    if not _has_user_bus_active; _warn "  User units: skipped (no active user bus — log in graphically or enable-linger to verify)"; return 0; end # unverifiable warns, as the ENV_VARS skip does
+    if not _has_user_bus_active; _warn "  User units: skipped (no active user bus — log in graphically or run loginctl enable-linger to verify)"; return 0; end # unverifiable warns, as the ENV_VARS skip does
     set -l _pd (_ry_bounded systemctl --user show --value --property=LoadState,ActiveState -- plasma-powerdevil.service 2>/dev/null); set -l _pd_rc $status # not list-unit-files: it exits 1 for an absent unit and an unreachable manager alike; one query: the manager can stop answering before a second
     if test "$_pd_rc" -ne 0; or test (count $_pd) -lt 2; _warn "  User units: systemctl --user show failed (rc=$_pd_rc) — user-unit health unverified"; return 0; end # a stale bus socket passes _has_user_bus_active
     if test "$_pd[1]" = not-found
-        _info "  plasma-powerdevil.service: unit not present — powerdevil row skipped"
+        _info "  plasma-powerdevil.service: not installed — powerdevil row skipped"
     else if test "$_pd[2]" = failed
         _fail "  plasma-powerdevil.service: failed — journalctl --user -u plasma-powerdevil -b · coredumpctl list /usr/lib/org_kde_powerdevil"
     else
@@ -2816,6 +2756,109 @@ function _vrsv_user_units --description "_verify_runtime_services sub: Check pla
     set -l _failed_n (_ry_bounded systemctl --user --failed --plain --no-legend 2>/dev/null | string match -rv -- '^plasma-powerdevil\.service\s' | count); set -l _fl_rc $pipestatus[1] # powerdevil has its own row
     if test "$_fl_rc" -ne 0; _warn "  User units: systemctl --user --failed gave no list (rc=$_fl_rc) — other failed units unverified"; return 0; end
     test "$_failed_n" -gt 0; and _warn "  systemd --user reports $_failed_n other failed unit(s) — systemctl --user --failed"; return 0
+end
+
+# ── VERIFY-RUNTIME: FIREWALL POSTURE + WI-FI ──
+function _vrsv_fw_posture --description "_verify_runtime_services sub: Firewall posture (ufw unit state + live nft rule count; info only)"
+    _echo "── Firewall posture ──"; set -l _ufw; command -q systemctl; and set _ufw (command systemctl is-active -- ufw.service 2>/dev/null | string trim --); test -n "$_ufw"; or set _ufw unknown
+    set -l _nft n/a # n/a=nft absent, unknown=sudo lapse or nft failed, else count
+    if command -q nft
+        if sudo -n true 2>/dev/null
+            set _nft (_as true env LC_ALL=C nft -a list ruleset 2>/dev/null | command env LC_ALL=C grep -E -- '# handle [0-9]+$' | command env LC_ALL=C grep -cvE -- '\{ # handle [0-9]+$'); set -l _nps $pipestatus # LC_ALL=C: in a UTF-8 locale grep leaves out a rule whose comment is not UTF-8
+            test "$_nps[1]" -eq 0; and string match -qr '^\d+$' -- "$_nft"; or set _nft unknown # grep -c prints 0 on empty input: trust it only when nft ran
+        else
+            set _nft unknown
+        end
+    end
+    _info "  Firewall posture: ufw.service=$_ufw nft_rules=$_nft" # the unit's state, not ufw's: ufw enable filters without starting it
+end
+function _vrsv_wifi_nm_backend --description "_vrsv_wifi sub: Verify NM effective wifi.backend vs NM_WIFI_BACKEND"
+    if not command -q NetworkManager
+        _info "  NetworkManager binary absent — backend check skipped"; return 0
+    end
+    if test -p /etc/NetworkManager/nm-system-settings.conf # NM tries this deprecated file before NetworkManager.conf: the open waits on a FIFO for a writer; any other non-regular file there it skips with a warning
+        _fail "  NetworkManager effective wifi.backend: /etc/NetworkManager/nm-system-settings.conf is a FIFO (NetworkManager may not start)"; return 0
+    end
+    for _c in /etc/NetworkManager/NetworkManager.conf {/usr/lib,/run,/etc}/NetworkManager/conf.d/{*,.*,}.conf # NM opens each before it refuses a non-regular one: the open waits on a FIFO for a writer; it reads every conf.d name that ends in .conf, a hidden one or .conf itself included, which * skips
+        test -e "$_c" -a ! -f "$_c"; or continue
+        set -l _hid false; for _h in (string replace -r -- '^/(usr/lib|run)/' /etc/ "$_c") (string replace -- /usr/lib/ /run/ "$_c"); test "$_h" = "$_c"; and continue; test -e "$_h" -o -L "$_h"; or sudo -n test -e "$_h" -o -L "$_h" 2>/dev/null; and set _hid true; end; test "$_hid" = true; and continue # shadowed: NM reads a conf.d name from /etc, else from /run, else from /usr/lib, and opens only that one
+        _fail "  NetworkManager effective wifi.backend: "(string replace -ra -- '[\x00-\x1f\x7f-\x9f\x{f680}-\x{f6ff}]|[^\x{0}-\x{10ffff}]' '?' "$_c")" is not a regular file (NetworkManager may not start)"; return 0
+    end
+    set -l _secs (_as true timeout --foreground --kill-after=1 5 NetworkManager --print-config --intern-config= 2>/dev/null | command env LC_ALL=C awk '/^\[/ { s = $0; if (/^\[device/ && s != "[device]") o[++n] = s; next } /^match-device=/ && (/except:/ || !/(^match-device=|[^\\\\][,;])[[:space:]]*(type:wifi|(interface-name:~?)?\*)[[:space:]]*([,;]|$)/) { m[s] = 1 } /^stop-match=/ && tolower($0) ~ /=(1|yes|true|on)[[:space:]]*$/ && !(s in v) { v[s] = "wpa_supplicant" } sub(/^wifi\.backend=/, "") { sub(/[[:space:]]+$/, ""); v[s] = $0 } END { o[++n] = "[device]"; for (i = 1; i <= n; i++) if (o[i] in v) print (o[i] in m) o[i] v[o[i]] }' | string replace -ra -- '[\x00-\x1f\x7f-\x9f\x{f680}-\x{f6ff}]|[^\x{0}-\x{10ffff}]' '?'); set -l _nm_rc $pipestatus[1] # --intern-config=: as root, NM creates a missing or rewrites a stale intern file; wifi.backend is never stored there. One line per device section that sets it, in NM's lookup order: the named ones as printed, then [device]; a leading 1: its match-device can leave a Wi-Fi device out; a stop-match one without the key leaves NM's default
+    if test "$_nm_rc" -ne 0 # rc 7: a conf file cannot be read or parsed; the next NM start would fail on it too
+        if not sudo -n true 2>/dev/null; _warn "  NetworkManager effective wifi.backend: sudo cache lapsed — cannot determine"; return 0; end
+        if contains -- "$_nm_rc" 124 137; _fail "  NetworkManager effective wifi.backend: NetworkManager --print-config gave no answer within 5 s, as when a file it reads is a FIFO (NetworkManager may not start)"; return 0; end # one this user cannot see: the tests above miss it
+        _fail "  NetworkManager effective wifi.backend: NetworkManager --print-config rc=$_nm_rc (a config file is unreadable or invalid — NetworkManager may not start)"; return 0
+    end
+    set -l _want (string lower -- "$NM_WIFI_BACKEND"); set -l _sec ""; set -l _rest ""; set -l _eff # NM ignores the case of the value
+    for _l in $_secs
+        set -l _f (string match -rg -- '^(.)(\[[^]]*\])(.*)$' "$_l"); set _eff $_f[3]; test -n "$_eff"; or set _eff "an empty value" # NM takes its default only for an unset key
+        if test "$_f[1]" = 0; set _sec $_f[2]; break; end # it holds for every Wi-Fi device left
+        test (string lower -- "$_eff") = "$_want"; or begin; _warn "  NetworkManager effective wifi.backend: $_eff for the devices $_f[2] matches (expected: $NM_WIFI_BACKEND)"; set _rest " for any other device"; end
+    end
+    if test -z "$_sec"
+        _info "  NetworkManager effective wifi.backend: unset$_rest (NetworkManager default is wpa_supplicant)"
+        test "$_want" != wpa_supplicant; and _fail "  NetworkManager effective wifi.backend: none configured (expected: $NM_WIFI_BACKEND — drop-in not active)"
+    else if test (string lower -- "$_eff") = "$_want"
+        _ok "  NetworkManager effective wifi.backend: $_eff$_rest"
+    else
+        set -l _from ""; test "$_sec" = "[device]"; or set _from " from $_sec"; _fail "  NetworkManager effective wifi.backend: $_eff$_from$_rest (expected: $NM_WIFI_BACKEND)"
+    end
+end
+function _vrsv_wifi_powersave --argument-names ifc --description "_vrsv_wifi sub: Live Wi-Fi power save (iw) vs NM_WIFI_POWERSAVE on a connected device"
+    test -n "$ifc"; and contains -- "$NM_WIFI_POWERSAVE" 2 3; or return 0 # 1 leaves the driver's state alone
+    if not command -q iw; _info "  Wi-Fi power save: iw(8) absent — cannot query (wifi.powersave=$NM_WIFI_POWERSAVE)"; return 0; end
+    set -l _want off; test "$NM_WIFI_POWERSAVE" = 3; and set _want on
+    set -l _ps (command env LC_ALL=C iw dev $ifc get power_save 2>/dev/null | string match -rg -- '^Power save: (on|off)$')
+    if test "$_ps" = "$_want"
+        _ok "  Wi-Fi power save: $_ps (wifi.powersave=$NM_WIFI_POWERSAVE live)"
+    else if test -n "$_ps"
+        _warn "  Wi-Fi power save: $_ps (expected: $_want) — restart NetworkManager to apply wifi.powersave=$NM_WIFI_POWERSAVE; else the connection profile sets its own powersave"
+    else
+        _info "  Wi-Fi power save: iw dev $ifc get power_save gave no state — cannot query"
+    end
+end
+function _vrsv_wifi --description "_verify_runtime_services sub: Wi-Fi + NM backend + NM state + power save + P2P device"
+    _echo "WIFI STATE"
+    if test "$_RY_PROFILE_USES_WIFI_BACKEND" = false
+        _info "  NetworkManager not managed — Wi-Fi state checks skipped"; return 0
+    end
+    set -l wlan_iface
+    for iface in /sys/class/net/*/wireless
+        if test -d "$iface"; set -a wlan_iface (command basename -- (command dirname -- "$iface")); end
+    end
+    if test -n "$wlan_iface"
+        _ok "  Wi-Fi interface: $wlan_iface"
+    else
+        _warn "  Wi-Fi interface: NOT DETECTED"
+    end
+    _vrsv_wifi_nm_backend
+    if command -q nmcli
+        set -l nm_wifi_enabled (_ry_bounded env LC_ALL=C nmcli -t -f WIFI general 2>/dev/null | string trim --); set -l _nrc $pipestatus[1]
+        if test "$_nrc" -eq 124; _warn "  NetworkManager Wi-Fi state: nmcli gave no answer within 5 s — radio, device, and P2P unverified"; return 0; end # a hung NetworkManager reads active in the unit row
+        if test "$_nrc" -ne 0; _info "  NetworkManager Wi-Fi state: nmcli failed (rc=$_nrc; NetworkManager may not be running) — radio, device, and P2P unverified"; return 0; end # the unit row counts it
+        test -n "$nm_wifi_enabled"; and _info "  NetworkManager Wi-Fi radio: $nm_wifi_enabled"
+        set -l _devs (_ry_bounded env LC_ALL=C nmcli -t -f TYPE,STATE,DEVICE device 2>/dev/null); set _nrc $status
+        if test "$_nrc" -ne 0; set -l _why "nmcli failed (rc=$_nrc; NetworkManager may not be running)"; test "$_nrc" -eq 124; and set _why "nmcli gave no answer within 5 s"; _warn "  NetworkManager Wi-Fi state: $_why — device and P2P unverified"; return 0; end # NetworkManager stopped or hung after the unit row read active
+        set -l wifi_state (string match -rg -- '^wifi:([^:]*):' $_devs)[1]
+        if test "$wifi_state" = connected
+            _ok "  Wi-Fi device: connected"; _vrsv_wifi_powersave (string match -rg -- '^wifi:connected:(.+)$' $_devs)[1] # the connected device: with two adapters, the glob's first may be idle
+        else if test -n "$wifi_state"; and string match -qr -- '^ethernet:connected' $_devs # as the connections row: a wired-only host is not a Wi-Fi fault
+            _info "  Wi-Fi device: $wifi_state (a wired link is connected)"
+        else if test -n "$wifi_state"
+            _warn "  Wi-Fi device: $wifi_state (not connected)"
+        end
+        for ifc in $wlan_iface
+            set -l _p2p (string match -rg -- '^[^:]*:([^:]*):p2p-dev-'(string escape --style=regex -- "$ifc")'$' $_devs)[1]
+            if string match -q -- '*unmanaged*' "$_p2p"
+                _ok "  p2p-dev-$ifc: unmanaged"
+            else if test -n "$_p2p"
+                _fail "  p2p-dev-$ifc: $_p2p (expected: unmanaged — restart NetworkManager)"
+            else
+                _info "  p2p-dev-$ifc: not listed by NetworkManager"
+            end
+        end
+    end
 end
 
 # ── VERIFY-RUNTIME: SERVICES ORCHESTRATOR (_verify_runtime_services) ──
@@ -2828,7 +2871,7 @@ function _sysd_env_value --description "_vre_envvars sub: Decode a show-environm
 end
 function _vre_envvars --description "_verify_runtime_env sub: ENV_VARS via systemctl --user show-environment"
     _echo "ENVIRONMENT STATE"
-    if not _has_user_bus_active; _warn "  ENV_VARS: skipped (no active user bus — log in graphically or enable-linger to verify)"; return 0; end # unverifiable warns
+    if not _has_user_bus_active; _warn "  ENV_VARS: skipped (no active user bus — log in graphically or run loginctl enable-linger to verify)"; return 0; end # unverifiable warns
     set -l _user_env (_ry_bounded systemctl --user show-environment 2>/dev/null); set -l _se_rc $status
     if test "$_se_rc" -ne 0; _warn "  ENV_VARS: systemctl --user show-environment failed (rc=$_se_rc) — session environment unverifiable"; return 0; end
     for exp in $ENV_VARS
@@ -2875,8 +2918,15 @@ function _vre_sysctl_runtime --description "_verify_runtime_env sub: Check sysct
 end
 
 # ── VERIFY-RUNTIME: ENVIRONMENT (FSTAB + LIVE EXT4 MOUNTS) ──
-function _vre_fstab --description "_verify_runtime_env sub: Check fstab ext4 entries have noatime,lazytime,commit=10"
-    _echo "── fstab mount options ──"
+function _ext4_no_journal --argument-names line --description "True when this ext4 fstab row mounts without a journal, where the kernel refuses commit= (rc 2: unread, sudo cache lapsed; rc 3: not readable now, and no sign of a journal in the row)"
+    set -l _f (printf '%s\n' "$line" | command awk '{ print $1; print $4 }'); string match -qr -- '(^|,)(noload|norecovery)(,|$)' "$_f[2]"; and return 0
+    set -l _dev (printf '%b' (string replace -ra -- '\\\\(?![0-7]{3})' '\\\\\\\\' "$_f[1]" | string replace -ra -- '\\\\([0-7]{3})' '\\\\0$1') | string collect) # fstab writes LABEL=a b as LABEL=a\040b
+    set -l _ft; command -q tune2fs; and set _ft (sudo -n timeout --foreground --kill-after=1 30 env BLKID_FILE=/dev/null tune2fs -l -- "$_dev" 2>/dev/null | string match -r -- '^Filesystem features:.*') # BLKID_FILE: libblkid, run by root, would write /run/blkid/blkid.tab; it reads every disk for a tag, and one may not answer
+    if test -z "$_ft"; sudo -n true 2>/dev/null; or return 2; string match -qr -- '(^|,)commit=(?!5(,|$))[1-9][0-9]*(,|$)(?!(.*,)?commit=)' "$_f[2]"; and return 1; return 3; end # no such device now, no answer in time, or no tune2fs: a row whose last commit= is not the default (5, or 0 for it) counts as one with a journal, though releases before 7.313.0 wrote commit=10 without looking; any other may have none, and commit=10 would keep it from mounting
+    not string match -qr -- '\shas_journal(\s|$)' "$_ft"
+end
+function _vre_fstab --description "_verify_runtime_env sub: Check fstab ext4 entries have noatime,lazytime,commit=10, or no commit= without a journal"
+    _echo "── fstab mount options ──"; set -g _RY_FSTAB_NO_JOURNAL # for _vre_fstab_live: the rows with a commit= that the kernel refuses
     set -l _rootfs (command findmnt -f -n -o FSTYPE / 2>/dev/null | string trim --) # first entry, as the root UUID probe
     test -n "$_rootfs"; and _info "  Root filesystem: $_rootfs"; set -l _fstab_ext4; set -l _fstab_malformed; set -l _scan_rc 0
     if test -f /etc/fstab -a -r /etc/fstab # a regular file only: awk waits on a FIFO for a writer and skips a directory with rc 0
@@ -2886,16 +2936,20 @@ function _vre_fstab --description "_verify_runtime_env sub: Check fstab ext4 ent
         set _fstab_ext4 (sudo -n awk "$_RY_AWK_EXT4_FILTER" /etc/fstab 2>/dev/null); set _scan_rc $status
         set _fstab_malformed (sudo -n awk "$_RY_AWK_EXT4_MALFORMED_FILTER" /etc/fstab 2>/dev/null); or set _scan_rc $status
     else
-        set -l _why "not readable (even via sudo)"; sudo -n true 2>/dev/null; or set _why "not user-readable and the sudo cache lapsed"; test -e /etc/fstab -a ! -f /etc/fstab; and set _why "not a regular file"; test -e /etc/fstab; or set _why "not found"; _warn "  /etc/fstab $_why — skipping mount-option check"; return 0
+        set -l _why "not readable (even via sudo)"; sudo -n true 2>/dev/null; or set _why "not user-readable and the sudo cache lapsed"; test -e /etc/fstab -a ! -f /etc/fstab; and set _why "not a regular file"; test -e /etc/fstab; or set _why "not found"; _warn "  /etc/fstab: $_why — mount-option check skipped"; return 0
     end
-    if test "$_scan_rc" -ne 0; set -l _why "ext4 scan failed (awk rc=$_scan_rc)"; test -r /etc/fstab; or sudo -n true 2>/dev/null; or set _why "sudo cache lapsed during read"; _warn "  /etc/fstab: $_why — skipping mount-option check"; return 0; end # empty must not read as no ext4 entries; sudo -n exits 1, as awk may
+    if test "$_scan_rc" -ne 0; set -l _why "ext4 scan failed (awk rc=$_scan_rc)"; test -r /etc/fstab; or sudo -n true 2>/dev/null; or set _why "sudo cache lapsed during read"; _warn "  /etc/fstab: $_why — mount-option check skipped"; return 0; end # empty must not read as no ext4 entries; sudo -n exits 1, as awk may
     for _ml in $_fstab_malformed; _warn "  /etc/fstab: ext4-like entry with too few fields — ry-install leaves it untouched; review manually: $_ml"; end
     if test -z "$_fstab_ext4"; _info "  No complete ext4 entry in /etc/fstab (type ext4 and an options field)"; return 0; end
-    set -l _fstab_ok true
+    set -l _fstab_ok true; set -l _note ""; set -l _lapsed false
     for _fl in $_fstab_ext4
         set -l _opts (printf '%s\n' "$_fl" | command awk '{ print $4 }')
         if string match -qr '^[0-9]+$' -- "$_opts"; _warn "  /etc/fstab: ext4 entry with a digits-only options field (options column missing) — ry-install leaves it untouched; review manually: $_fl"; set _fstab_ok false; continue; end # mirrors ry-install's malformed skip
-        for _tok in noatime lazytime commit=10 # boundary avoids lazytime matching nolazytime
+        set -l _toks noatime lazytime commit=10; _ext4_no_journal "$_fl"; set -l _nj $status
+        test "$_nj" -eq 0; and set --erase _toks[3]; and set _note ", no commit= on a mount without a journal"
+        test "$_nj" -eq 2; and set --erase _toks[3]; and set _lapsed true
+        if test "$_nj" -eq 3; set --erase _toks[3]; set _fstab_ok false; _info "  ext4 entry whose filesystem is not readable now (disk not attached?) — commit= unverified: $_fl"; end
+        for _tok in $_toks # boundary avoids lazytime matching nolazytime
             set -l _re (string escape --style=regex -- "$_tok")
             if not string match -qr '(^|,)'$_re'(,|$)' -- "$_opts"; _fail "  ext4 entry missing $_tok: $_fl"; set _fstab_ok false; end
         end
@@ -2903,9 +2957,12 @@ function _vre_fstab --description "_verify_runtime_env sub: Check fstab ext4 ent
             set -l _cre (string escape --style=regex -- "$_conflict")
             if string match -qr '(^|,)'$_cre'(,|$)' -- "$_opts"; _fail "  ext4 entry has $_conflict (ry-install removes it — rewrite pending): $_fl"; set _fstab_ok false; end
         end
-        if test (count (string match -ra -- '(?:^|,)commit=' "$_opts")) -gt 1; _fail "  ext4 entry has more than one commit= (ry-install keeps one — rewrite pending): $_fl"; set _fstab_ok false; end
+        set -l _nc (count (string match -ra -- '(?:^|,)commit=' "$_opts"))
+        if test "$_nj" -eq 0; and test "$_nc" -gt 0; _fail "  ext4 entry has commit= without a journal, so the mount can fail (ry-install removes it — rewrite pending): $_fl"; set _fstab_ok false; set -ga _RY_FSTAB_NO_JOURNAL "$_fl"; end
+        if test "$_nj" -eq 1; and test "$_nc" -gt 1; _fail "  ext4 entry has more than one commit= (ry-install keeps one — rewrite pending): $_fl"; set _fstab_ok false; end
     end
-    test "$_fstab_ok" = true; and _ok "  ext4 entries ("(count $_fstab_ext4)"): noatime,lazytime,commit=10 present"
+    if test "$_lapsed" = true; _warn "  ext4 entries: commit= unverified (sudo cache lapsed)"; set _fstab_ok false; end
+    test "$_fstab_ok" = true; and _ok "  ext4 entries ("(count $_fstab_ext4)"): noatime,lazytime,commit=10 present$_note"
 end
 function _vre_fstab_live --description "_verify_runtime_env sub: Live ext4 mounts carry the fstab options"
     _echo "── fstab options applied live ──"; set -l _rows (command findmnt -rn -t ext4 -o TARGET,OPTIONS 2>/dev/null)
@@ -2916,20 +2973,22 @@ function _vre_fstab_live --description "_verify_runtime_env sub: Live ext4 mount
     else if sudo -n test -f /etc/fstab -a -r /etc/fstab 2>/dev/null
         set _fstab_mps (sudo -n awk "$_RY_AWK_EXT4_FILTER" /etc/fstab 2>/dev/null | command awk '{ print $2 " " $4 }'); set _scan_rc $pipestatus[1]
     else
-        set -l _why "not readable (even via sudo)"; sudo -n true 2>/dev/null; or set _why "not user-readable and the sudo cache lapsed"; test -e /etc/fstab -a ! -f /etc/fstab; and set _why "not a regular file"; test -e /etc/fstab; or set _why "not found"; _warn "  /etc/fstab $_why — live mount options unverified"; return 0
+        set -l _why "not readable (even via sudo)"; sudo -n true 2>/dev/null; or set _why "not user-readable and the sudo cache lapsed"; test -e /etc/fstab -a ! -f /etc/fstab; and set _why "not a regular file"; test -e /etc/fstab; or set _why "not found"; _warn "  /etc/fstab: $_why — live mount options unverified"; return 0
     end
     if test "$_scan_rc" -ne 0; set -l _why "ext4 scan failed (awk rc=$_scan_rc)"; test -r /etc/fstab; or sudo -n true 2>/dev/null; or set _why "sudo cache lapsed during read"; _warn "  /etc/fstab: $_why — live mount options unverified"; return 0; end # as _vre_fstab
-    set -l _fstab_paths; set -l _fstab_opts # fstab escapes \040, findmnt -r \x20; mount resolves the target
+    set -l _fstab_paths; set -l _fstab_opts; set -l _noj (printf '%s\n' $_RY_FSTAB_NO_JOURNAL | command awk '{ print $2 " " $4 }') # fstab escapes \040, findmnt -r \x20; mount resolves the target
     for _m in $_fstab_mps
         set -l _mo (string split -m1 ' ' -- "$_m"); set -l _p (printf '%b' (string replace -ra -- '\\\\(?![0-7]{3})' '\\\\\\\\' "$_mo[1]" | string replace -ra -- '\\\\([0-7]{3})' '\\\\0$1') | string collect)
+        contains -- "$_m" $_noj; and set _mo[2] "" # held back until ry-install has removed its commit=
         set -a _fstab_paths (path resolve -- "$_p" | string collect); set -a _fstab_opts "$_mo[2]"
     end
-    set -l _pending; set -l _checked 0; set -l _skipped 0; set -l _cmp 0; set -l _seen
+    set -l _pending; set -l _checked 0; set -l _skipped 0; set -l _cmp 0; set -l _seen; set -l _held
     for _row in $_rows
         set -l _f (string split -m1 ' ' -- "$_row"); set -l _mp (printf '%b' "$_f[1]" | string collect); set -l _opts "$_f[2]"
         contains -- "$_mp" $_seen; and continue; set -a _seen "$_mp" # first entry per target, as the root UUID probe
         set -l _ix (contains -i -- "$_mp" $_fstab_paths)
         if test -z "$_ix"; set _skipped (math $_skipped + 1); continue; end
+        if test -z "$_fstab_opts[$_ix]"; set -a _held "$_mp"; continue; end
         set _checked (math $_checked + 1)
         for _tok in noatime lazytime commit=10 # same triad the rewrite writes
             set -l _re (string escape --style=regex -- "$_tok")
@@ -2938,14 +2997,16 @@ function _vre_fstab_live --description "_verify_runtime_env sub: Live ext4 mount
         end
     end
     test "$_skipped" -gt 0; and _info "  $_skipped mounted ext4 filesystem(s) with no complete ext4 entry in /etc/fstab (type ext4 and an options field) — unmanaged, not checked"
+    test (count $_held) -gt 0; and _info "  Not compared: $_held — re-run ry-install before the next mount or reboot"
     if test "$_checked" -eq 0
-        _info "  No mounted ext4 filesystem has a complete ext4 entry in /etc/fstab"
+        test (count $_held) -gt 0; or _info "  No mounted ext4 filesystem has a complete ext4 entry in /etc/fstab"
     else if test "$_cmp" -eq 0
         _info "  ext4 mounts ($_checked): /etc/fstab carries no managed option yet — nothing to compare live"
     else if test (count $_pending) -eq 0
         _ok "  ext4 mounts ($_checked): fstab options live"
     else
-        _warn "  Written to fstab but not live: $_pending — sudo mount -o remount <target>, or reboot"; _log "FSTAB_REMOUNT_PENDING: "(string join ',' -- $_pending)
+        set -l _or ", or reboot"; test (count $_RY_FSTAB_NO_JOURNAL) -gt 0; or not sudo -n true 2>/dev/null; and set _or "" # at a reboot a row that fails above would not mount, nor may one whose journal a sudo lapse left unread
+        _warn "  Written to fstab but not live: $_pending — sudo mount -o remount <target>$_or"; _log "FSTAB_REMOUNT_PENDING: "(string join ',' -- $_pending | string collect)
     end
 end
 
@@ -2996,8 +3057,8 @@ function _vre_regdom --description "_verify_runtime_env sub: Wireless regulatory
         _info "  ↳ Install missing: "(_hand_sudo)" pacman -Syu iw"; return 0
     end
     set -l _rg (command env LC_ALL=C iw reg get 2>/dev/null); set -l _rg_rc $status
-    if test "$_rg_rc" -ne 0; _info "  Regulatory domain: iw reg get failed (rc=$_rg_rc; no nl80211 support, or the Wi-Fi driver is not loaded) — cannot query (expected $COUNTRY)"; return 0; end # a failed query is no verdict
-    set -l _rd (printf '%s\n' $_rg | command awk 'BEGIN { b = "global" } /^(global|phy#)/ { b = (/^global/ || /\(self-managed\)/) ? $1 : "" } b && sub(/^country /, "") { print b " (country " substr($0, 1, 2) ")" }') # a phy#N block without that mark follows the global domain once iw reg set has run
+    if test "$_rg_rc" -ne 0; _info "  Regulatory domain: iw reg get failed (rc=$_rg_rc; no nl80211 support, as when cfg80211 cannot be loaded) — cannot query (expected: $COUNTRY)"; return 0; end # a failed query is no verdict
+    set -l _rd (printf '%s\n' $_rg | command env LC_ALL=C awk 'BEGIN { b = "global" } /^(global|phy#)/ { b = (/^global/ || /\(self-managed\)/) ? $1 : "" } b && sub(/^country /, "") { print b " (country " substr($0, 1, 2) ")" }') # a phy#N block without that mark follows the global domain once iw reg set has run
     set -l _own (string match -- 'phy#*' $_rd); set -q _own[1]; or set _own (string match -- 'global *' $_rd) # a self-managed card, as the MT7925 from kernel 7.3 on, ignores the global domain
     set -l _off (string match -v -- "*(country $COUNTRY)" $_own)
     if set -q _own[1]; and not set -q _off[1]
@@ -3014,21 +3075,22 @@ end
 function _vre_bluez_roles --description "_verify_runtime_env sub: No HFP/HSP profile on a connected Bluetooth card (pactl)"
     _echo "── Bluetooth audio roles ──"
     if string match -qr -- '^h[fs]p_' $WP_BLUEZ_ROLES; _info "  Bluetooth roles: WP_BLUEZ_ROLES includes an HFP/HSP role — headset profiles expected, check skipped"; return 0; end
-    if not command -q pactl; _info "  Bluetooth roles: pactl(1) absent — cannot query (expected no HFP/HSP profile)"; return 0; end
-    if not _has_user_bus_active; _warn "  Bluetooth roles: skipped (no active user bus — log in graphically or enable-linger to verify)"; return 0; end # unverifiable warns, as the ENV_VARS skip does
-    _ry_bounded systemctl --user is-active --quiet -- pipewire-pulse.service pulseaudio.service 2>/dev/null; set -l _pa_rc $status # 3: none active; 4: neither installed; 1: no manager answered; 124: no answer within 5 s
-    if contains -- "$_pa_rc" 3 4; _info "  Bluetooth roles: no PulseAudio server running — profile check skipped (pactl would start one)"; return 0; end # read-only: pactl on pulse/native socket-activates pipewire-pulse, and with it PipeWire, WirePlumber, rtkit and polkit
+    if not command -q pactl; _info "  Bluetooth roles: pactl(1) absent — cannot query (expected: no HFP/HSP profile)"; return 0; end
+    if not _has_user_bus_active; _warn "  Bluetooth roles: skipped (no active user bus — log in graphically or run loginctl enable-linger to verify)"; return 0; end # unverifiable warns, as the ENV_VARS skip does
+    _ry_bounded systemctl --user is-active --quiet -- pipewire-pulse.service pulseaudio.service 2>/dev/null; set -l _pa_rc $status # 3: none active; 4: neither installed (3 before systemd 253); 1: no manager answered; 124: no answer within 5 s
+    if contains -- "$_pa_rc" 3 4; _info "  Bluetooth roles: no PulseAudio server running — profile check skipped (pactl would start one)"; return 0; end # read-only: pactl on pulse/native socket-activates pipewire-pulse, and with it PipeWire, WirePlumber, rtkit, and polkit
     if test "$_pa_rc" -ne 0; _warn "  Bluetooth roles: systemctl --user is-active failed (rc=$_pa_rc) — HFP/HSP state unverified"; return 0; end # unverifiable warns, as the user-unit and ENV_VARS rows do
     set -l _pk PULSE_COOKIE=/dev/zero; set -qx PULSE_COOKIE; and test -n "$PULSE_COOKIE"; and set _pk # read-only: finding no cookie, libpulse writes ~/.config/pulse/cookie; /dev/zero reads as one, and a local server admits the same uid without it; a user's exported PULSE_COOKIE stays theirs, as only an exported one reaches pactl
-    set -l _psv; if not set -qx PULSE_SERVER; or test -z "$PULSE_SERVER"; if not set -q XDG_RUNTIME_DIR; or not test -S "$XDG_RUNTIME_DIR/pulse/native"; _warn "  Bluetooth roles: no audio server socket at \$XDG_RUNTIME_DIR/pulse/native — HFP/HSP state unverified"; return 0; end; set _psv PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native; end # named outright, libpulse resolves no runtime dir: it would create $XDG_RUNTIME_DIR/pulse, or with XDG_RUNTIME_DIR unset ~/.config/pulse/<machine-id>-runtime -> /tmp/pulse-*
+    set -l _psv; if not set -qx PULSE_SERVER; or test -z "$PULSE_SERVER"; if not set -q XDG_RUNTIME_DIR; or not test -S "$XDG_RUNTIME_DIR/pulse/native"; _warn "  Bluetooth roles: no audio server socket at \$XDG_RUNTIME_DIR/pulse/native — HFP/HSP state unverified"; return 0; end; set _psv PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native; end # named outright, libpulse resolves no runtime dir: it would create $XDG_RUNTIME_DIR/pulse, or with XDG_RUNTIME_DIR unset ~/.config/pulse/<machine-id>-runtime → /tmp/pulse-*
     set -l _out (_ry_bounded env LC_ALL=C $_pk $_psv pactl list cards 2>/dev/null); set -l _rc $status
     if test "$_rc" -ne 0; _warn "  Bluetooth roles: pactl list cards failed (rc=$_rc) — audio server unreachable"; return 0; end
-    set -l _card; set -l _sec; set -l _bt; set -l _pr; set -l _hs; set -l _fix "systemctl --user restart wireplumber.service; see the WirePlumber sweep"
+    set -l _card; set -l _sec; set -l _bt; set -l _pr; set -l _ag; set -l _hs; set -l _fix "systemctl --user restart wireplumber.service; see the WirePlumber sweep"
     for _l in $_out # sections one tab deep, profile lines two under Profiles
         if string match -qr -- '^\tName: ' "$_l"; set _card (string sub -s 8 -- "$_l"); set _sec; string match -q -- 'bluez_card.*' "$_card"; and set -a _bt "$_card"; continue; end
         string match -qr -- '^\t[^\t]' "$_l"; and set _sec (string split -m1 ':' -- (string sub -s 2 -- "$_l"))[1]
         test "$_sec" = Profiles; and string match -q -- 'bluez_card.*' "$_card"; and string match -qr -- '^\t\t[^\t]' "$_l"; or continue
-        set -a _pr "$_card"; set -l _hp (string match -rg -- '^\t\t(?:headset|handsfree)([-_])' "$_l"); or continue # HSP/HFP: PipeWire's headset-*, PulseAudio's headset_* and handsfree_*
+        set -a _pr "$_card"; string match -qr -- '^\t\taudio-gateway:' "$_l"; and set -a _ag "$_card" # a phone or PC as a source: PipeWire gives it this one profile, with HSP/HFP or without
+        set -l _hp (string match -rg -- '^\t\t(?:headset|handsfree)([-_])' "$_l"); or continue # HSP/HFP: PipeWire's headset-*, PulseAudio's headset_* and handsfree_*
         contains -- "$_card" $_hs; or set -a _hs "$_card"; test "$_hp" = _; and set _fix "PulseAudio runs this card, and bluez5.roles is a WirePlumber setting"
     end
     if not set -q _bt[1]; _info "  Bluetooth roles: no Bluetooth audio device connected — profile check skipped"; return 0; end
@@ -3038,6 +3100,8 @@ function _vre_bluez_roles --description "_verify_runtime_env sub: No HFP/HSP pro
             _warn "  $_cd: HFP/HSP profile offered — bluez5.roles not applied ($_fix)"
         else if not contains -- "$_c" $_pr
             _warn "  $_cd: profile list unreadable in pactl list cards — HFP/HSP state unknown"
+        else if contains -- "$_c" $_ag
+            _info "  $_cd: audio-gateway profile, the same with HFP/HSP as without — HFP/HSP state unverified"
         else
             _ok "  $_cd: no HFP/HSP profile offered"
         end
@@ -3046,9 +3110,9 @@ function _vre_bluez_roles --description "_verify_runtime_env sub: No HFP/HSP pro
 end
 
 # ── VERIFY-RUNTIME: ENV ORCHESTRATOR (_verify_runtime_env) ──
-function _verify_runtime_env --description "Verify ENV_VARS, sysctl, fstab, swap, ntsync, regdom, and Bluetooth roles runtime"; _vre_envvars; _vre_sysctl_runtime; _vre_fstab; _vre_fstab_live; _vre_swap; _vre_ntsync; _vre_regdom; _vre_bluez_roles; end
+function _verify_runtime_env --description "Verify ENV_VARS, sysctl, fstab, swap, ntsync, regdom, and Bluetooth roles at runtime"; _vre_envvars; _vre_sysctl_runtime; _vre_fstab; _vre_fstab_live; _vre_swap; _vre_ntsync; _vre_regdom; _vre_bluez_roles; end
 
-# ── VERIFY-RUNTIME: SESSION + PERMS ──
+# ── VERIFY-RUNTIME: FILE PERMISSIONS ──
 function _vrs_nm_perms --description "_verify_runtime_session sub: NetworkManager system-connections perms (root's, with no access for group or others)"
     set -l nm_conn_dir /etc/NetworkManager/system-connections; set -l nm_dropin /etc/NetworkManager/conf.d/99-cachyos-nm.conf
     if not test -d "$nm_conn_dir"; and not sudo -n test -d "$nm_conn_dir" 2>/dev/null # a 0700 parent hides it
@@ -3080,7 +3144,7 @@ function _resolve_boot_fstype --description "Emit \$BOOT partition fstype"
     set -l _fs (command findmnt -n -o FSTYPE -- "$_boot_resolved" 2>/dev/null | string trim -- | string match -v -- autofs)[-1]; test -n "$_fs"; and printf '%s\n' "$_fs"
 end
 function _vrs_note --argument-names key msg --description "_vrs_installed_file_perms sub: Console INFO, logged as a KEY event"; _msg_print INFO "$msg"; _log "$key: "(string trim -- "$msg"); end
-function _vrs_installed_file_perms --description "_verify_runtime_session sub: Installed system/service/user file perms"
+function _vrs_installed_file_perms --description "_verify_runtime_session sub: Installed system/user file perms"
     _echo "── Installed files ──"; set -l perm_bad 0; set -l perm_checked 0; set -l perm_vfat_skipped 0; set -l _boot_fstype (_resolve_boot_fstype); set -l _lapsed false
     for dst in $SYSTEM_DESTINATIONS
         if sudo -n test -f "$dst" 2>/dev/null
@@ -3105,7 +3169,7 @@ function _vrs_installed_file_perms --description "_verify_runtime_session sub: I
     end
     test "$perm_bad" -eq 0; and test "$perm_checked" -gt 0; and test "$_lapsed" = false; and _ok "  All $perm_checked installed files: correct permissions and ownership"
     test "$perm_checked" -eq 0; and test "$_lapsed" = false; and _warn "  No installed files found to check"
-    test "$perm_vfat_skipped" -gt 0; and _vrs_note INSTALLED_FILE_VFAT_SKIPPED "  $perm_vfat_skipped "(test "$perm_vfat_skipped" -eq 1; and echo file; or echo files)" skipped on boot partition (vfat or undetermined fstype — owner and mode not checked, as FAT takes them from the mount options; parent directories are checked below)"
+    test "$perm_vfat_skipped" -gt 0; and _log "INSTALLED_FILE_VFAT_SKIPPED: count=$perm_vfat_skipped"
 end
 function _vpd_dir_perm_check --argument-names dir expected_owner use_sudo --description "_vrs_parent_dirs sub: Run stat -L + owner + group/world-write check (rc 1 = bad, 2 = sudo lapse)"
     set -l _po; set -l _lnk ""
@@ -3140,7 +3204,7 @@ function _vrs_parent_dirs --description "_verify_runtime_session sub: Parent dir
         if sudo -n test -d "$dir" 2>/dev/null
             set dir_checked (math $dir_checked + 1) # vfat too: the kernel builds owner and mode from the mount options and enforces them
             _vpd_dir_perm_check "$dir" root:root true; set -l _pc $status; test "$_pc" -eq 1; and set dir_bad (math $dir_bad + 1); test "$_pc" -eq 2; and begin; set _lapsed true; test "$dst" = "$SYSTEM_DESTINATIONS[-1]"; or _info "  ↳ Remaining system directories skipped (sudo cache lapsed)"; break; end # one lapse, one WARN
-            if test "$_pc" -eq 1; and string match -q '/boot/*' -- "$dir"; set -l _dfs (_as true findmnt -n -o FSTYPE --target "$dir" 2>/dev/null | string trim -- | string match -v -- autofs)[-1]; test "$_dfs" = vfat; and _info "  ↳ $dir is on vfat: the mount's uid=, gid= and umask= set its owner and mode, which chown and chmod cannot change — set uid=0,gid=0,umask=0077 on its /etc/fstab line, then sudo umount /boot && sudo mount /boot, or reboot (FAT ignores them on a remount)"; end # as root (0700 /boot); topmost real entry
+            if test "$_pc" -eq 1; and string match -q '/boot/*' -- "$dir"; set -l _dfs (_as true findmnt -n -o FSTYPE --target "$dir" 2>/dev/null | string trim -- | string match -v -- autofs)[-1]; test "$_dfs" = vfat; and _info "  ↳ $dir is on vfat: the mount's uid=, gid=, and umask= set its owner and mode, which chown and chmod cannot change — set uid=0,gid=0,umask=0077 on its /etc/fstab line, then sudo umount /boot && sudo mount /boot, or reboot (FAT ignores them on a remount)"; end # as root (0700 /boot); topmost real entry
         else if not sudo -n true 2>/dev/null # lapse mid-loop: warn once, stop
             _warn "  Parent directories: sudo cache lapsed — remaining system directories skipped"; set _lapsed true; break
         end
@@ -3155,11 +3219,11 @@ function _vrs_parent_dirs --description "_verify_runtime_session sub: Parent dir
     test "$dir_checked" -eq 0; and test "$_lapsed" = false; and _warn "  No parent directories found to check"
 end
 
-# ── VERIFY-RUNTIME: SESSION ORCHESTRATOR (_verify_runtime_session) ──
+# ── VERIFY-RUNTIME: FILE PERMISSIONS ORCHESTRATOR (_verify_runtime_session) ──
 function _verify_runtime_session --description "Verify NM connection perms, installed-file perms, parent dirs"; _echo "FILE PERMISSIONS"; _echo "── Sensitive files ──"; _vrs_nm_perms; _vrs_installed_file_perms; _vrs_parent_dirs; end
 
 # ── VERIFY: TOP-LEVEL ORCHESTRATORS (_ry_verify_runtime + _ry_verify_all) ──
-function _ry_verify_runtime --description "Verify runtime kernel params, services, environment, and session/permissions"
+function _ry_verify_runtime --description "Verify runtime kernel params, services, environment, and file permissions"
     _log_section "RUNTIME VERIFICATION START"
     _ensure_sudo_cached; or begin
         _info "  ↳ Verification requires sudo"; _log_section "RUNTIME VERIFICATION END"; return $EXIT_PREFLIGHT
@@ -3191,7 +3255,7 @@ function _ry_verify_all --description "Verify both: static configs + runtime sta
     return $_rc_s
 end
 
-# ── MISC HELPERS: PERM CHECK, USER BUS ──
+# ── MISC HELPERS: PERM CHECK + TIME LIMITS + USER BUS ──
 function _dir_group_or_world_writable --argument-names mode --description "True when octal mode has group or world write bit"
     not string match -qr '^[0-7]+\z' -- "$mode"; and return 0 # unparsable mode → writable (fail-closed); \z: $ also matches before a final newline
     test (string length -- "$mode") -gt 3; and set mode (string sub -s -3 -- "$mode") # drop special-bits digit
@@ -3201,7 +3265,7 @@ function _dir_group_or_world_writable --argument-names mode --description "True 
     test "$other_has_w" -eq 1; and return 0
     return 1
 end
-function _ry_bounded --description "Run a user-manager, PulseAudio, or NetworkManager client for at most 5 s (rc 124: no answer)"; command timeout --foreground --kill-after=1 5 $argv; end
+function _ry_bounded --description "Run a user-manager, PulseAudio, or NetworkManager client for at most 5 s (rc 124: no answer)"; command timeout --foreground --kill-after=1 5 $argv; set -l _rc $status; test "$_rc" -eq 137; and return 124; return $_rc; end # 137: it ignored TERM and was killed
 function _ry_pac_bounded --argument-names use_sudo --description "Run a pacman or pacman-conf read for at most 30 s (rc 124: no answer); after one stall the rest fail at once"
     set -q _RY_PAC_STALLED; and return 124
     set -l _fg --foreground; set -q _RY_ON_HUP[1]; or set _fg # SIGHUP ignored: a process group of its own, for a closing shell sends SIGHUP to this run's, and pacman catches even an ignored one
@@ -3240,17 +3304,18 @@ function _resolve_esp --description "Resolve EFI system partition path (cached; 
     set -l _p (_bootctl_dir -p ESP_BOOTCTL_PIPE_FAIL "falling through to findmnt"); set -g _RY_ESP_VIA bootctl # the ESP layout check reads how
     if test -z "$_p"; or begin; not test -d "$_p"; and not sudo -n test -d "$_p" 2>/dev/null; end
         set -g _RY_ESP_VIA findmnt
-        for _candidate in /efi /boot/efi /boot/EFI /boot # only independently-mounted vfat (plain dir: findmnt empty)
+        for _candidate in /efi /boot/efi /boot/EFI /boot # only independently mounted vfat (plain dir: findmnt empty)
             set -l _fs (command findmnt -no FSTYPE -- "$_candidate" 2>/dev/null | string trim -- | string match -v -- autofs)[-1] # topmost real entry (an automounted ESP prints autofs, then vfat)
             if test "$_fs" = vfat; set _p "$_candidate"; command -q realpath; and set -l _rp (command realpath -- "$_candidate" 2>/dev/null); and set _p "$_rp"; break; end # resolved, as bootctl prints it: /boot may link to the ESP
         end
     end
     if test -z "$_p"; or begin; not test -d "$_p"; and not sudo -n test -d "$_p" 2>/dev/null; end
         if test -d /boot; or sudo -n test -d /boot 2>/dev/null
-            set _p /boot; set -g _RY_ESP_FALLBACK true; set -g _RY_ESP_VIA fallback; _warn "  ESP autodetect failed — defaulting to /boot; verify the systemd-boot mount: findmnt /boot"
+            set _p /boot; command -q realpath; and set -l _rp (command realpath -- /boot 2>/dev/null); and set _p "$_rp" # resolved, as above
+            set -g _RY_ESP_FALLBACK true; set -g _RY_ESP_VIA fallback; _warn "  ESP autodetect failed — defaulting to /boot; verify the systemd-boot mount: findmnt /boot"
             _log "ESP_RESOLVE_FALLBACK: bootctl/findmnt failed, defaulting to /boot"
         else
-            _msg_nocount INFO "  ESP autodetect failed AND /boot is not a directory — cannot resolve boot path" # each caller grades an empty $BOOT
+            _info "  ESP autodetect failed AND /boot is not a directory — cannot resolve boot path" # a caller grades an empty $BOOT
             _log "ESP_RESOLVE_HARD_FAIL: bootctl/findmnt failed AND /boot missing"; set _p ""; set -g _RY_ESP_VIA none
         end
     else
@@ -3278,15 +3343,15 @@ if test "$_argparse_rc" -ne 0
     set -l _ap_msg (begin; argparse --name=(string replace -ra -- '[\x00-\x1f\x7f-\x9f\x{f680}-\x{f6ff}]|[^\x{0}-\x{10ffff}]' '?' (command basename -- (status filename | string collect) | string collect)) $_RY_ARGPARSE_SPEC -- (string replace -ra -- '[\x00-\x1f\x7f-\x9f\x{f680}-\x{f6ff}]|[^\x{0}-\x{10ffff}]' '?' $_ORIG_ARGV) 2>&1 >/dev/null; end) # re-parse in a cmdsub block for the message: no /tmp file
     set -q _ap_msg[1]; and set _ap_msg (printf '%s\n' $_ap_msg[1..3] | string replace -ra -- '[\x00-\x1f\x7f-\x9f\x{f680}-\x{f6ff}]|[^\x{0}-\x{10ffff}]' '?' | string join -- '; ' | string trim --)
     test -n "$_ap_msg"; or set _ap_msg "Invalid arguments: "(string join ' ' -- (string escape -- $_ORIG_ARGV | string replace -ra -- '[\x00-\x1f\x7f-\x9f\x{f680}-\x{f6ff}]|[^\x{0}-\x{10ffff}]' '?'))
-    echo "[ERR] $_ap_msg" >&2
     _ry_show_help >&2
+    _msg_print --force ERR "$_ap_msg"
     _pre_dispatch_exit $EXIT_USAGE
 end
 if set -q _flag_help; _ry_show_help; or _pre_dispatch_exit $EXIT_FAIL; _pre_dispatch_exit $EXIT_OK; end
 if set -q _flag_version; echo "v$VERSION"; or _pre_dispatch_exit $EXIT_FAIL; _pre_dispatch_exit $EXIT_OK; end
 set -q _flag_check; and set -g MODE check # default is verify (set above)
 set --erase _RY_ARGV_CHECK_ONLY # MODE is authoritative past this point
-if test (count $argv) -gt 0; echo "[ERR] Unexpected positional argument(s): "(string join ' ' -- (string escape -- $argv | string replace -ra -- '[\x00-\x1f\x7f-\x9f\x{f680}-\x{f6ff}]|[^\x{0}-\x{10ffff}]' '?')) >&2; _ry_show_help >&2; _pre_dispatch_exit $EXIT_USAGE; end
+if test (count $argv) -gt 0; _ry_show_help >&2; _msg_print --force ERR "Unexpected positional argument(s): "(string join ' ' -- (string escape -- $argv | string replace -ra -- '[\x00-\x1f\x7f-\x9f\x{f680}-\x{f6ff}]|[^\x{0}-\x{10ffff}]' '?')); _pre_dispatch_exit $EXIT_USAGE; end
 test "$MODE" != check; and set -g QUIET false
 
 # ── MAIN: LOG RENAME + 0600 CREATE + JSONL HEADER ──
@@ -3296,21 +3361,21 @@ if test -f "$old_log"; and test "$old_log" != "$new_log"
     if not command mv -T -- "$old_log" "$new_log" 2>/dev/null
         if command cp -pT -- "$old_log" "$new_log" 2>/dev/null
             command rm -f -- "$old_log" 2>/dev/null
-            test "$MODE" != check; and echo "[WARN] Log rename via mv failed; recovered via cp+rm: $old_log → $new_log" >&2; set -ga _RY_PERM_FIX_NOTICES "LOG_RENAME_CP_FALLBACK: $old_log → $new_log"
+            test "$MODE" != check; and _msg_print --force WARN "Log rename via mv failed; recovered via cp+rm: $old_log → $new_log"; set -ga _RY_PERM_FIX_NOTICES "LOG_RENAME_CP_FALLBACK: $old_log → $new_log"
         else
             set _log_rename_ok false # old path stays writable: keep logging there
-            test "$MODE" != check; and echo "[WARN] Log rename failed (mv and cp both): $old_log → $new_log (keeping old path)" >&2; set -ga _RY_PERM_FIX_NOTICES "LOG_RENAME_FAIL: kept $old_log"
+            test "$MODE" != check; and _msg_print --force WARN "Log rename failed (mv and cp both): $old_log → $new_log (keeping old path)"; set -ga _RY_PERM_FIX_NOTICES "LOG_RENAME_FAIL: kept $old_log"
         end
     end
 end
 test "$_log_rename_ok" = true; and set -g LOG_FILE "$new_log"
-if test -L "$LOG_FILE"; command rm -f -- "$LOG_FILE" 2>/dev/null; test "$MODE" != check; and echo "[WARN] Pre-existing LOG_FILE was a symlink — removed; will re-create with 0600" >&2; set -ga _RY_PERM_FIX_NOTICES "LOG_SYMLINK_REMOVED: $LOG_FILE"; end
+if test -L "$LOG_FILE"; command rm -f -- "$LOG_FILE" 2>/dev/null; test "$MODE" != check; and _msg_print --force WARN "The log file was a symlink — removed; will re-create with 0600"; set -ga _RY_PERM_FIX_NOTICES "LOG_SYMLINK_REMOVED: $LOG_FILE"; end
 if not test -f "$LOG_FILE"
     set -l _prev_umask 022; set -q umask; and set _prev_umask $umask
     set -g umask 0177
     if not command -q install; or not command install -m 0600 -- /dev/null "$LOG_FILE" 2>/dev/null # probe first: fish takes a command it cannot find as false, even after not
-        if not command -q touch; or not command touch -- "$LOG_FILE" 2>/dev/null; set -g umask $_prev_umask; test "$MODE" != check; and echo "[ERR] Failed to create log file: $LOG_FILE" >&2; _ry_exit $EXIT_PREFLIGHT; end
-        if not command chmod -- 600 "$LOG_FILE" 2>/dev/null; set -g umask $_prev_umask; command rm -f -- "$LOG_FILE" 2>/dev/null; test "$MODE" != check; and echo "[ERR] Failed to set 0600 on log file: $LOG_FILE" >&2; _ry_exit $EXIT_PREFLIGHT; end
+        if not command -q touch; or not command touch -- "$LOG_FILE" 2>/dev/null; set -g umask $_prev_umask; test "$MODE" != check; and _msg_print --force ERR "Failed to create log file: $LOG_FILE"; _ry_exit $EXIT_PREFLIGHT; end
+        if not command chmod -- 600 "$LOG_FILE" 2>/dev/null; set -g umask $_prev_umask; command rm -f -- "$LOG_FILE" 2>/dev/null; test "$MODE" != check; and _msg_print --force ERR "Failed to set 0600 on log file: $LOG_FILE"; _ry_exit $EXIT_PREFLIGHT; end
     end
     set -g umask $_prev_umask
 else
@@ -3342,12 +3407,12 @@ switch "$MODE"
     case check
         _ry_do_check >/dev/null; _set_exit $status
     case '*'
-        _log "ERR: Unknown mode: $MODE"
-        _msg_print --force ERR "Unknown mode: $MODE"
+        _log "ERR: BUG: unknown mode '$MODE'"
+        _msg_print --force ERR "BUG: unknown mode '$MODE'"
         _set_exit $EXIT_USAGE
 end
 _dc_settle # reap records precede the footer
 _write_footer "$_RY_EXIT_CODE" ""
-set -q _RY_LOG_WRITE_FAIL; and test "$_RY_LOG_WRITE_FAIL" = true; and test "$MODE" != check; and not set -q _RY_OUTPUT_BROKEN; and echo "[WARN] Log writes failed during this run — JSONL may be incomplete or removed (check disk space / file permissions under $LOG_DIR)" >&2
-test "$MODE" != check; and not set -q _RY_LOG_WRITE_FAIL; and not set -q _RY_OUTPUT_BROKEN; and echo "[INFO] Log file: $LOG_FILE" >&2
+set -q _RY_LOG_WRITE_FAIL; and test "$_RY_LOG_WRITE_FAIL" = true; and test "$MODE" != check; and _msg_print --force WARN "Log writes failed during this run — JSONL may be incomplete or removed (check disk space / file permissions under $LOG_DIR)"
+test "$MODE" != check; and not set -q _RY_LOG_WRITE_FAIL; and _msg_print --force INFO "Log file: $LOG_FILE"
 exit $_RY_EXIT_CODE

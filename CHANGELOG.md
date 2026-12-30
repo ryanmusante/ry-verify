@@ -8,7 +8,7 @@ release that was not published on its own has the date and link of the next
 one. Until 7.189.0 this script was part of the ry-install repository, and
 those releases link there.
 
-## [Unreleased]
+## [7.313.0] - 2026-12-30
 
 ### Added
 
@@ -18,6 +18,18 @@ those releases link there.
 
 ### Changed
 
+- Accept `:`, `/`, `@`, `+` and `%` in `KERNEL_PARAMS`, as in
+  `usbcore.quirks=0bda:8153:k`.
+- Print the reason of a usage error below the help text, where a short
+  terminal still shows it.
+- Name `ufw.service` in the firewall posture row, as `ufw` can filter while
+  that unit is inactive.
+- Rename the heading `Masked services` to `Masked units`, the label `io-sched`
+  to `I/O scheduler` and `systemd-resolved` to `systemd-resolved.service`.
+- Align the wording of `--verify` rows for skipped checks, expected values,
+  parameter counts and missing programs or units.
+- Show one row, not two, for the skipped mode and owner check of
+  `loader.conf`.
 - Shorten this changelog to one short entry for each notable change.
 - Give the README the same structure, terms and formatting as the READMEs of
   ry-install and gtr9-postboot-log-analysis.
@@ -27,11 +39,87 @@ those releases link there.
   settings and the ownership checks required before removing stray files.
 - Keep commands in the running text of the guide on one line, so that they
   copy in one piece.
+- Document two settings that outrank the boot files and are not read:
+  systemd-boot's EFI variables and a `-c` in a mkinitcpio preset's `_options`.
+- Document where a new system file belongs, what GnuPG may create for `pacman`
+  and that your `fish_exit` hooks still run.
 
 ### Fixed
 
-- Correct in the guide which boot entries systemd-boot discards and how to
-  read the ownership check of unmanaged drop-ins.
+- Report `FAIL` for a kernel image in `/boot` that is cut short or of another
+  release than the installed kernel.
+- Report `FAIL` for a kernel or profile package that a killed pacman or a full
+  disk left incomplete.
+- Report `FAIL` for an installed kernel without a `modules.dep.bin`, as after a
+  `depmod` hook that failed.
+- Suggest reinstalling a kernel that an interrupted upgrade or a full disk
+  left incomplete, not `sdboot-manage gen`, which would only delete its boot
+  entry.
+- Print kernel repairs that can be typed again after a failure.
+- Accept an `efi-next-boot` boot entry, as systemd-boot 263 does, and report
+  `FAIL` for one that also has a `linux` line.
+- Accept backslashes in the `linux` and `initrd` paths of a boot entry, as
+  systemd-boot does.
+- Say that no ESP was found when `/boot` links to an ESP that is not mounted.
+- Report `FAIL` for `commit=` on an ext4 mount without a journal, and no
+  longer ask for it there.
+- Show `INFO`, not `FAIL`, for a missing `commit=` while the disk of an ext4
+  entry is not attached.
+- Report `FAIL` when CPU boost is off on a CPU although the driver's global
+  switch reads on.
+- Report `FAIL`, not `WARN`, when `nftables.service` or `nft` is missing;
+  `--check` already exits `10` for both.
+- Report a stopped `systemd-resolved.service` also when its managed drop-in is
+  missing.
+- Report `WARN` for an `/etc/MangoHud.conf`, which MangoHud reads instead of
+  the managed file.
+- Report `WARN`, not `FAIL`, when the kernel rejected another value of a
+  managed parameter.
+- Say that a rejected parameter can keep its kernel module from loading.
+- Compare with the last of several `KERNEL_PARAMS` tokens for one key, as the
+  kernel does.
+- Check the Wi-Fi P2P device of every adapter, not only of the first.
+- Report `WARN` also when a hung `nmcli` ignores the request to end after 5 s.
+- Show `INFO`, not `OK`, for a connected phone or PC whose PipeWire profile is
+  the same with HFP/HSP and without.
+- Say that ping may be blocked, not that it is, when no live firewall rule
+  names IPv4 `echo-request`.
+- Count a udev rule with a malformed value as read, as udev does.
+- Read empty values in `environment.d`, broken section headers and other rare
+  forms as systemd and MangoHud do.
+- Exit `3` from `--verify` when `awk` or `grep` is missing, and name a missing
+  `sudo` in the log of `--check`.
+- Exit `3` when `GPU_DPM_LEVEL` is `perf_determinism`, which this GPU's driver
+  refuses.
+- Exit `3` when `NM_WIFI_POWERSAVE` is `0`, which `NetworkManager.conf` does
+  not accept.
+- Start from a directory with a non-ASCII name in locales such as
+  `ja_JP.EUC-JP` on fish before 4.2.
+- Ignore functions in your fish configuration that watch a variable such as
+  `PATH`, `HOME` or `PWD`, and keep `PATH` as set when `fish_add_path` runs in
+  another shell.
+- Ignore a variable in your environment that could give a false `WARN` about
+  `~/ry-install/backups`.
+- Suggest commands that exist: `./ry-install.fish --install-file` for a boot
+  file and `loginctl enable-linger` for a missing user bus.
+- Compare managed files correctly under a small stack limit, where `wc`
+  crashes.
+- Name sudo's own refusal, not the lecture or a warning about a sudoers file
+  that sudo prints first.
+- Correct the cause given when `iw reg get` fails, and keep messages of `awk`
+  and `grep` about invalid bytes off the terminal.
+- Show newlines in names and control characters in the help's usage line as
+  `?` too.
+- Stop runs from hanging on a FIFO in a kernel's module directory, or on a
+  terminal under a umask such as `0277`.
+- Keep `--check` silent without `/proc`, as in a bare chroot, and when a
+  signal ends it while `LC_ALL` names a missing locale.
+- Color the labels of argument errors, log problems and the closing
+  `Log file:` line on a terminal, like those of other messages.
+- Name the CPU governor to set for `amd_pstate=passive` and
+  `amd_pstate=guided`.
+- Correct the guide on discarded boot entries, the `initrd` an entry needs,
+  Ctrl-C under `nohup` and the ownership check of unmanaged drop-ins.
 
 ## [7.312.0] - 2026-12-22
 
@@ -104,8 +192,7 @@ those releases link there.
 - Say that a `.ry.orig` can hold the installer's own content, and point to the
   uninstall steps.
 - Show control characters and invalid bytes in names and values as `?`.
-- Hold user files in a home directory below `/boot` to mode `0600` too, except
-  on a VFAT ESP.
+- Hold user files in a home directory below `/boot` to mode `0600` too.
 - Keep JSONL logs valid after a signal, on a full disk and in every locale,
   with Gregorian dates.
 - Keep the JSONL log at mode `0600` when `install` is missing.
@@ -1100,7 +1187,7 @@ those releases link there.
 - Add the first profile for the Beelink GTR9 Pro.
 - Compare installed files with the generated content by SHA256 checksum.
 
-[Unreleased]: https://github.com/ryanmusante/ry-verify/compare/734bc3ab762d74edefd357aacc3ac568c2a3660d...HEAD
+[7.313.0]: https://github.com/ryanmusante/ry-verify/compare/734bc3ab762d74edefd357aacc3ac568c2a3660d...HEAD
 [7.312.0]: https://github.com/ryanmusante/ry-verify/compare/373f440c1b13bb6f45f3b322ec27a4906115c5b5...734bc3ab762d74edefd357aacc3ac568c2a3660d
 [7.311.0]: https://github.com/ryanmusante/ry-verify/compare/57c98411021caf0a59b699b1b350b20488fec06e...373f440c1b13bb6f45f3b322ec27a4906115c5b5
 [7.310.0]: https://github.com/ryanmusante/ry-verify/compare/39caf4042bb16fd809f4f6ac4b010eb63b87f3b4...57c98411021caf0a59b699b1b350b20488fec06e
