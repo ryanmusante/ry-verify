@@ -1,35 +1,82 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+[README](README.md) · [Verification guide (PDF)](README.pdf) · [Unreleased changes](#unreleased) · [Latest release](#73130---2026-12-30)
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-Versions are MAJOR.MINOR.PATCH. The history before 7.308.0 is condensed: not
-every release has an entry, and 7.99.1 covers all releases up to it. A release
-that was not published on its own has the date and link of the next one. Until
-7.189.0 this script was part of the ry-install repository, and those releases
-link there.
+This history covers `ry-verify` and the verification features that originally
+shipped in `ry-install`. See the [exit codes](README.md#exit-codes) for the
+current behavior in scripts and automation.
+
+## Release index
+
+The 99 dated entries below cover July through December 2026. For scripts that
+still pass `--report`, see [7.264.0](#72640---2026-11-11). That option now
+returns `2`. Use [a full audit](README.md#quick-start) to produce a verification
+log or [a silent probe](README.md#capture-a-silent-result) to check drift.
+
+| Month | Newest to oldest | Entries | Highlights |
+|---|---|---:|---|
+| [December](#73130---2026-12-30) | 7.313.0 to 7.305.0 | 9 | Kernel and package checks, recovery copies and live service settings |
+| [November](#73040---2026-11-26) | 7.304.0 to 7.260.0 | 12 | Removal of [`--report`](#72640---2026-11-11) and stricter boot checks |
+| [October](#72580---2026-10-29) | 7.258.0 to 7.220.0 | 27 | Boot image checks, file ownership and WirePlumber roles |
+| [September](#72190---2026-09-26) | 7.219.0 to 7.195.1 | 21 | Drift causes in JSONL logs and live module checks |
+| [August](#71950---2026-08-29) | 7.195.0 to 7.154.0 | 20 | Verification moves to a [separate script](#71770---2026-08-20) and then its [own repository](#71900---2026-08-25) |
+| [July](#71480---2026-07-31) | 7.148.0 to 7.99.1 | 10 | Original profile, live checks and early tuning changes |
+
+**Reading the history.** Version headings link to the published change or
+source snapshot. Entries published together share the next publication's
+date and link. Entries before [7.190.0](#71900---2026-08-25) link to the installer repository.
+History before 7.308.0 is selective. The 7.99.1 entry covers all earlier work.
+
+Entries use `MAJOR.MINOR.PATCH` and follow
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+**Release dates.** The linked GitHub commits for [7.257.0](#72570---2026-10-27) and
+[7.165.0](#71650---2026-08-16) are dated one day after their release headings.
 
 ## [Unreleased]
 
+These changes affect documentation only. The verifier remains at 7.313.0.
+
+### Added
+
+- Add a final-page guide to matching one log’s mode, coverage and exit status.
+- Show how to check the paired release, capture the silent probe's status in
+  fish and read the [JSONL log](README.md#log-files) for that run.
+- Add a monthly release index and group longer lists of fixes by topic.
+- Show how to [inspect a single log](README.md#inspect-one-run) for missing
+  phases, interrupted runs and drift followed by an incomplete probe.
+- Explain [unit exceptions](README.md#unit-exceptions), including inactive
+  one-shot services, and identify what the firewall status row measures.
+
 ### Changed
 
-- Document that unified kernel images (UKIs) or `linux-cachyos-eac` alone are
-  not supported.
-- Keep the list of required coreutils programs in the guide only.
-- Make the [guide](README.pdf) a PDF/X-4 file for print, with page numbers in
-  place of links.
+- Put [mode selection](README.md#ry-verify) and the limits of a clean probe
+  before the first audit. Include a non-destructive package ownership check.
+- Update the [print guide](README.pdf) with technical diagrams, contents,
+  page references and bookmarks. Keep the complete coreutils list in the guide.
 
 ### Fixed
 
-- Correct the README and the guide on which options of a mkinitcpio preset
-  override `mkinitcpio.conf`.
-- Correct the README and the guide on what sudo and fish write during a run.
-- Complete the steps for a new boot file.
-- Clarify that exit `10` stands when a later check of the same run fails.
-- Correct older entries of this changelog, and say that not every release has
-  one.
+- Correct the [firmware reference](README.md#bios) and explain why a clean
+  result cannot confirm the active firmware policy.
+- Explain why a system with only unified kernel images or only
+  `linux-cachyos-eac` falls outside the supported profile.
+- Distinguish the mkinitcpio preset settings the verifier reads from options
+  that can override the build without a separate finding.
+- Clarify the limits of the kernel image comparison and the fallback when
+  the mounted root UUID is unavailable.
+- Distinguish the verifier's writes from the state fish and sudo maintain.
+- Document the additional list and count updates required for a new boot file.
+- Explain why a later probe failure cannot clear confirmed drift (exit `10`).
+- Clarify why equal logged hashes can accompany a size mismatch and why
+  the presence of a footer cannot establish that every log write succeeded.
+- Identify gaps in the condensed history and preserve dated release links.
 
 ## [7.313.0] - 2026-12-30
+
+After upgrading, run a [full audit](README.md#quick-start) with the matching
+installer profile. It can flag an incomplete package or a truncated boot
+image even after a silent probe returns `0`.
 
 ### Added
 
@@ -39,6 +86,8 @@ link there.
   comparing the checks performed by each mode.
 
 ### Changed
+
+#### Kernel parameters and terminal output
 
 - Accept `:`, `/`, `@`, `+` and `%` in `KERNEL_PARAMS`, as in
   `usbcore.quirks=0bda:8153:k`.
@@ -52,6 +101,9 @@ link there.
   parameter counts and missing programs or units.
 - Show one row, not two, for the skipped mode and owner check of
   `loader.conf`.
+
+#### Documentation and examples
+
 - Shorten this changelog to one short entry for each notable change.
 - Give the README the same structure, terms and formatting as the READMEs of
   ry-install and gtr9-postboot-log-analysis.
@@ -68,6 +120,8 @@ link there.
 
 ### Fixed
 
+#### Boot images and package recovery
+
 - Report `FAIL` for a kernel image in `/boot` that is cut short or of another
   release than the installed kernel.
 - Report `FAIL` for a kernel or profile package that a killed pacman or a full
@@ -83,6 +137,9 @@ link there.
 - Accept backslashes in the `linux` and `initrd` paths of a boot entry, as
   systemd-boot does.
 - Say that no ESP was found when `/boot` links to an ESP that is not mounted.
+
+#### Mounts, hardware and services
+
 - Report `FAIL` for `commit=` on an ext4 mount without a journal, and no
   longer ask for it there.
 - Show `INFO`, not `FAIL`, for a missing `commit=` while the disk of an ext4
@@ -100,6 +157,9 @@ link there.
 - Say that a rejected parameter can keep its kernel module from loading.
 - Judge the live state by the last of several `KERNEL_PARAMS` tokens for one
   key, the one that the kernel uses.
+
+#### Networking, audio and configuration parsing
+
 - Check the Wi-Fi P2P device of every adapter, not only of the first.
 - Report `WARN` also when a hung `nmcli` ignores the request to end after 5 s.
 - Show `INFO`, not `OK`, for a connected phone or PC whose PipeWire profile is
@@ -109,6 +169,9 @@ link there.
 - Count a udev rule with a malformed value as read, as udev does.
 - Read empty values in `environment.d`, broken section headers and some other
   rare forms as systemd and MangoHud do.
+
+#### Prerequisites and shell behavior
+
 - Exit `3` from `--verify` when `awk` or `grep` is missing, and name a missing
   `sudo` in the log of `--check`.
 - Exit `3` when `GPU_DPM_LEVEL` is `perf_determinism`, which this GPU's driver
@@ -122,6 +185,9 @@ link there.
   another shell.
 - Ignore a variable in your environment that could give a false `WARN` about
   `~/ry-install/backups`.
+
+#### Diagnostics and documentation
+
 - Suggest commands that exist: `./ry-install.fish --install-file` for a boot
   file and `loginctl enable-linger` for a missing user bus.
 - Compare managed files correctly under a small stack limit, where `wc`
@@ -144,12 +210,17 @@ link there.
 
 ## [7.312.0] - 2026-12-22
 
+A stopped `systemd-resolved.service` or an overridden kernel parameter
+can now produce exit `10`. Check the [probe log](README.md#log-files) for the cause.
+
 ### Changed
 
 - Document how `--check` treats a pending restart or reload, and when fish
   itself writes to stderr.
 
 ### Fixed
+
+#### Boot entries and configuration checks
 
 - Read boot entries as systemd-boot does and report `FAIL` for one it drops,
   such as an empty one; the installer then exits `4`.
@@ -173,12 +244,18 @@ link there.
   could let a refused run go on and end with exit `0`.
 - Ignore comments and log prefixes when checking that the firewall accepts
   ping.
+
+#### Boot recovery
+
 - Cover a half-installed kernel, a lost `loader.conf` and a lost
   `/boot/loader/entries` in the recovery hints.
 - Print boot repair commands that also work from any directory and in locales
   such as `ja_JP.EUC-JP`.
 - Fit the boot repair hints to what is lost, so that `sdboot-manage gen` does
   not delete the last boot entry.
+
+#### Access, startup and timeouts
+
 - End the run on a Ctrl-C typed during a sudo check, and let a `nohup` run
   outlive its terminal.
 - Name a missing coreutils program (exit `3`), an unsupported fish version or
@@ -194,6 +271,9 @@ link there.
   or the user's systemd does not answer.
 - Name a lapsed sudo credential in more checks, instead of showing false rows
   or none.
+
+#### Runtime checks and repair hints
+
 - Accept module parameters, `SYSCTL_VALUES` and `EPP_PREFERENCE=default` as
   the kernel reports them.
 - Check `amdgpu` parameters and sysctls that only root can read, and report
@@ -209,6 +289,9 @@ link there.
   command that works for it.
 - Suggest `sudo eac-setup` for the `linux-cachyos-eac` boot entry and the
   installer for a missing Vulkan driver.
+
+#### Backups, file permissions and logs
+
 - Report `WARN` for a `~/ry-install/backups` directory that another user owns
   or has linked there.
 - Say that a `.ry.orig` can hold the installer's own content, and point to the
@@ -230,6 +313,9 @@ link there.
 
 ## [7.311.0] - 2026-12-16
 
+The full audit now fails when an expected service is running but disabled.
+The updated comment in `nftables.conf` also changes the expected file bytes.
+
 ### Changed
 
 - Require `timeout` with `--foreground` and `--kill-after`; without it the
@@ -241,6 +327,8 @@ link there.
 
 ### Fixed
 
+#### Boot layout and settings
+
 - Ignore exported ESP overrides such as `SYSTEMD_ESP_PATH`, which let a wrong
   directory pass as the ESP.
 - Report `FAIL` for a `mkinitcpio.conf` array that a CR LF line end or text
@@ -251,6 +339,9 @@ link there.
   others write to `/boot/loader`.
 - Report `WARN` for a device-mapper or md RAID root also when `realpath` is
   missing or fails, or its `/dev/mapper` node is no symlink.
+
+#### Startup and timeouts
+
 - Exit `3` on `ENV_VARS` values that are empty or hold quotes, backslashes,
   `$` or blanks at either end; also on control characters there or in
   `SYSCTL_VALUES`.
@@ -262,12 +353,18 @@ link there.
   not answer, then report `WARN`.
 - Stop `--verify` from hanging on a FIFO at `/etc/fstab` or at more of the
   NetworkManager files.
+
+#### File ownership and runtime checks
+
 - Stop listing linked directories as strays, or package files when only root
   can read `pacman.conf`.
 - Treat a symlink in `~/ry-install/backups` as no copy, with a `WARN`.
 - Report failed user units also on a host without PowerDevil.
 - Accept the `-` prefix of `sysctl.d` in `SYSCTL_VALUES` keys instead of
   reporting them as `MISSING`.
+
+#### Diagnostics, cleanup and documentation
+
 - Give the real cause when package or systemd-resolved checks are skipped or
   the owners of stray files stay unknown.
 - Correct the hints for missing boot tokens, removed kernels, unmanaged
@@ -293,6 +390,9 @@ link there.
 
 ## [7.310.0] - 2026-12-09
 
+Check startup warnings for an unsupported root layout. Updated comments in
+two managed files can also produce a mismatch after an upgrade.
+
 ### Added
 
 - Report `WARN` on a Btrfs subvolume, ZFS, device-mapper or md RAID root,
@@ -305,6 +405,8 @@ link there.
 
 ### Fixed
 
+#### Startup and recovery copies
+
 - Exit `3` unless `NM_WIFI_BACKEND`, `NM_LOG_LEVEL`,
   `NM_DISPATCHER_LOGLEVELMAX` and `EXPECTED_SCALING_DRIVER` are one word and
   `LOGIND_IGNORE_KEYS` all letters.
@@ -314,6 +416,9 @@ link there.
   `mkinitcpio` preset.
 - Report `WARN`, not `FAIL`, for an empty backup copy; a file that was empty
   before ry-install reads `INFO`.
+
+#### Boot configuration and package records
+
 - Join backslash-ended lines of `mkinitcpio.conf` and find each preset's
   configuration file as `mkinitcpio` does.
 - Report `sdboot-manage.conf` keys other than `LINUX_OPTIONS` as `MISSING`
@@ -322,6 +427,9 @@ link there.
   `split_lock_detect`.
 - Check packages also when only root can read `pacman.conf` or a file it
   includes.
+
+#### Live checks and diagnostics
+
 - Keep the Bluetooth and NetworkManager checks from starting services or
   writing files.
 - Wait at most 3 s for logind and resolved, and report `WARN` when the user
