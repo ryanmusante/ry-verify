@@ -6,12 +6,12 @@ ry-verify audits the CachyOS profile that [ry-install](https://github.com/ryanmu
 
 Use `--verify` for the full audit and `--check` for the silent [drift probe](#checks). The probe exits `0` if it finds no drift, `10` if it confirms drift and `3` if a prerequisite or check failed before it confirmed any. See [Exit Codes](#exit-codes) for other outcomes.
 
-**Inside the PDF.** Use the decision diagram in section 4 to interpret a silent probe. Section 7 compares the scope of both modes. Section 11 explains how to check file ownership before cleanup. The guide is a PDF/X-4 file for print, so page numbers and bookmarks take the place of links.
+**Inside the PDF.** Use the decision diagram in section 4 to interpret a silent probe. Section 7 compares the scope of both modes. Section 11 explains how to check file ownership before cleanup, and section 14 how to trace a result through a log. The guide is a PDF/X-4 file for print, so page numbers and bookmarks take the place of links.
 
 ## Quick Start
 
 > [!WARNING]
-> Check the [requirements](#requirements) first. Reboot after installing the profile, then verify.
+> Check the [requirements](#requirements) first. Reboot after a successful install, then verify. If ry-install exited `4` or printed `DO NOT REBOOT`, follow its recovery steps before you reboot.
 >
 > Run the script as your regular user. Never launch the script itself with `sudo`.
 
@@ -53,7 +53,7 @@ sudo -v
 
 The run exits `2` if you combine the modes, add a positional argument or use ry-install's `--install-file`.
 
-Each run that passes argument parsing, other than `--help` and `--version`, writes one JSONL log (`0600`) to `~/ry-install/logs/YYYY-MM-DD/MODE-YYYYMMDD-HHMMSS±ZZZZ-PID.jsonl`, where `MODE` is `verify` or `check`.
+Each run that passes argument parsing, other than `--help` and `--version`, writes one JSONL log (`0600`) to `~/ry-install/logs/YYYY-MM-DD/MODE-YYYYMMDD-HHMMSS±ZZZZ-PID.jsonl`, where `MODE` is `verify` or `check`. The log and the console output hold home paths and the root UUID, and a full audit adds the address of each connected Bluetooth audio device. Some findings also quote Wi-Fi names or fstab lines. Review both before you post them.
 
 Even during a silent probe, fish itself or a `fish_exit` hook in your fish configuration may print. See section 3 of the [guide](README.pdf).
 
@@ -114,7 +114,7 @@ A restart or ruleset reload pending in `~/ry-install/pending-apply` counts as dr
 | Syntax validation | `mkinitcpio.conf` syntax (`bash -n`) and the presence of its live `HOOKS`, but not their order. |
 | Checksum verification | Installed bytes against generator output, with no symlink at a managed path. Also recovery copies in `~/ry-install/backups/` and stray files beside managed files. |
 
-**Boot entries.** The verifier reads boot entries as systemd-boot does, and an entry that systemd-boot would drop as malformed is a `FAIL`. A `linux` entry needs its kernel and `initrd` files. A non-fallback one must also carry `rw` and every `KERNEL_PARAMS` token and must not name another root UUID. Each installed kernel needs a `linux` entry for the image in its package. See section 7 of the [guide](README.pdf) for the exact rules and the exceptions.
+**Boot entries.** The verifier reads boot entries as systemd-boot does, and an entry that systemd-boot would drop as malformed is a `FAIL`. A `linux` entry needs its kernel and `initrd` files. A non-fallback one must also carry `rw` and every `KERNEL_PARAMS` token and must not name another root UUID. Each installed kernel needs a `linux` entry for the image in its package. Back up hand-added entries before you follow any boot repair hint. `sdboot-manage gen` deletes all entries first. So do a kernel install or upgrade with pacman and `ry-install.fish --install-file` for a boot file. See section 7 of the [guide](README.pdf) for the exact rules and the exceptions.
 
 **Not read.** The audit does not read the EFI variables that the systemd-boot menu or `bootctl` sets. They override `default`, `timeout` and `console-mode` in `loader.conf`.
 

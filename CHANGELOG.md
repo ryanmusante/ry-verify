@@ -34,6 +34,9 @@ kernel parameter, changes what the verifier expects.
 - Document that EFI variables override settings in `loader.conf` and are not
   read.
 - Document the CPU governor to set for `amd_pstate=passive` and `guided`.
+- Document that boot repairs delete hand-added boot entries.
+- Document which private data the log and the console output hold.
+- Add a section on tracing a result through a log to the PDF guide.
 - Clarify the README on the sudo cache, unsupported root layouts, the reboot
   after installation, incomplete probes and the removal of stray files.
 - Give the README the same structure, terms and formatting as the READMEs of
