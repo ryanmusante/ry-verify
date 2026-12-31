@@ -2,7 +2,8 @@
 # ry-verify v7.313.0 (2026-12-30) — CachyOS config verifier for the Beelink GTR9 Pro (gfx1151)
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Ryan Musante
-if begin; set -l IFS; set -l fish_read_limit 1073741824; begin; set -lx LC_ALL C; status filename | string match -qr -- '^(-|Standard input|/dev/(stdin|fd/0)|/proc/self/fd/0)$'; end; or not test -f (builtin printf %s (status filename)); or status stack-trace | string length -q --; or not begin; read -l _g1; and read -l _g2; and string match -q -- '# ry-verify v*' "$_g2"; end < (builtin printf %s (status filename)); end; builtin echo "[ERR] ry-verify: must be run as a file, not sourced or piped (use ./ry-verify.fish)" >&2; builtin exit 1; end # LC_ALL=C for the words Standard input alone: before 4.2, fish would then look for a path it decoded as EUC-JP under other bytes; status language set (fish 4.3+) outranks it: a sourced run's stack trace is never empty, a piped script names no regular file, and a top-level eval names its caller's file, whose line 2 is not this header; line 11's read limit: an inherited one shorter than the path would fail each substitution and let a FIFO through; an empty IFS and printf stand in for string collect --allow-empty, which fish before 3.4 lacks: one word, less a newline the path ends in (none for an empty name, but status filename always prints one); builtin: until line 12 a user's function named echo, exit, or printf would run in its place
+function _ry_sigint --on-signal INT --description "Until the startup signal stub: re-raise, 130"; builtin status is-interactive; or exec /bin/sh -c 'kill -INT $$; exit 130'; end # the first statement: fish ends on a SIGINT with the last status (0 or 1) where no handler is set or one calls exit; a shell that sources this file goes on
+if begin; set -l IFS; set -l fish_read_limit 1073741824; begin; set -lx LC_ALL C; status filename | string match -qr -- '^(-|Standard input|/dev/(stdin|fd/0)|/proc/self/fd/0)$'; end; or not test -f (builtin printf %s (status filename)); or status stack-trace | string length -q --; or not begin; read -l _g1; and read -l _g2; and string match -q -- '# ry-verify v*' "$_g2"; end < (builtin printf %s (status filename)); end; builtin functions -e _ry_sigint; builtin echo "[ERR] ry-verify: must be run as a file, not sourced or piped (use ./ry-verify.fish)" >&2; builtin exit 1; end # LC_ALL=C for the words Standard input alone: before 4.2, fish would then look for a path it decoded as EUC-JP under other bytes; status language set (fish 4.3+) outranks it: a sourced run's stack trace is never empty, a piped script names no regular file, and a top-level eval names its caller's file, whose line 2 is not this header; line 12's read limit: an inherited one shorter than the path would fail each substitution and let a FIFO through; an empty IFS and printf stand in for string collect --allow-empty, which fish before 3.4 lacks: one word, less a newline the path ends in (none for an empty name, but status filename always prints one); builtin: until line 13 a user's function named echo, exit, or printf would run in its place
 
 # ── HEADER: VERSION + EXIT CODES + INHERITED STATE + PROFILE CONSTANTS ──
 set -g VERSION "7.313.0"; set -g EXIT_OK 0; set -g EXIT_FAIL 1; set -g EXIT_USAGE 2; set -g EXIT_PREFLIGHT 3; set -g EXIT_DRIFT 10
@@ -31,6 +32,7 @@ function _cleanup_startup --on-signal INT --on-signal TERM $_RY_ON_HUP --on-sign
     string match -qr '^[A-Z]+$' -- "$_n"; and exec /bin/sh -c "kill -$_n \$\$; exit $_x" 2>/dev/null # silent in every mode: --check must stay quiet
     functions -e _cleanup_startup; exit $_x # fallback: fish exits with the interrupted job's status, not 128+N
 end
+functions -e _ry_sigint # _cleanup_startup has taken over
 
 # ── HELP TEXT ──
 function _ry_show_help --description "Display usage information and available options"
@@ -299,9 +301,10 @@ function _unit_state_padded --argument-names unit --description "Return LoadStat
 end
 function _resolve_systemd_ver --description "Cache systemd major version into _RY_SYSTEMD_VER"
     set -q -g _RY_SYSTEMD_VER_TRIED; and return 0
-    set -l _v; command -q systemctl; and set _v (command systemctl --version 2>/dev/null | command head -n 1 | string match -rg -- '^systemd (\d+)')
+    set -l _v; command -q systemctl; and set _v (command systemctl --version 2>/dev/null | command head -n 1 | string match -rg -- '^systemd (\d+)(?: \(\d+\.(\d+))?')
     if test -n "$_v"
-        set -g _RY_SYSTEMD_VER $_v
+        set -g _RY_SYSTEMD_VER $_v[1]; set -g _RY_SD_SQ 0; set -l _mn (string match -r -- '^\d+' "$_v[2]"; or echo 0)
+        switch "$_v[1]"; case 257; test "$_mn" -ge 11; case 258; test "$_mn" -ge 4; case 259; test "$_mn" -ge 1; case '*'; test "$_v[1]" -ge 260; end; and set -g _RY_SD_SQ 1 # systemd-boot drops single quotes, too, from 257.11, 258.4, 259.1, and 260 on
     else
         _log "SYSTEMD_VER_PARSE_FAIL: empty result from systemctl --version"
     end
@@ -334,7 +337,7 @@ set -g _CLEANUP_DONE false; set -g _RY_SETTLE_DONE false
 
 # ── CLEANUP ORCHESTRATION: CHILDREN → GLOBALS ──
 function _dc_erase_globals --description "_do_cleanup sub: Erase cached globals"
-    set --erase _KCONFIG_DATA _KCONFIG_LOADED _RY_ESP_PATH _RY_BOOT_PATH; set --erase _RY_ESP_TRIED _RY_BOOT_TRIED; set --erase _RY_SYSTEMD_VER _RY_SYSTEMD_VER_TRIED
+    set --erase _KCONFIG_DATA _KCONFIG_LOADED _RY_ESP_PATH _RY_BOOT_PATH; set --erase _RY_ESP_TRIED _RY_BOOT_TRIED; set --erase _RY_SYSTEMD_VER _RY_SYSTEMD_VER_TRIED _RY_SD_SQ
     set --erase _RY_PROFILE_USES_WIFI_BACKEND _RY_ESP_FALLBACK _RY_ESP_REFUSED _RY_ESP_VIA _RY_BOOT_VIA _RY_GEN_LACKS; set --erase _RY_SYSCTL_BAD_ENTRIES _RY_ENVD_BAD_ENTRIES _RY_FSTAB_NO_JOURNAL _RY_MKI_DUP_WARNED _RY_PAC_STALLED
 end
 command -q pgrep; and set -g _RY_STARTUP_KIDS (command pgrep -P "$fish_pid" 2>/dev/null) # config.fish and conf.d jobs are the user's: never reaped
@@ -438,7 +441,7 @@ set -l _ry_dst_count (count $SYSTEM_DESTINATIONS $USER_DESTINATIONS)
 if test "$_ry_dst_count" -ne "$_RY_MANAGED_FILE_COUNT"; test "$_RY_ARGV_CHECK_ONLY" != true; and echo "[ERR] _RY_MANAGED_FILE_COUNT drift: declared=$_RY_MANAGED_FILE_COUNT computed=$_ry_dst_count" >&2; _ry_exit $EXIT_PREFLIGHT; end
 set --erase _ry_dst_count
 
-# ── EMBEDDED DATA: BOOTLOADER KEYS + KERNEL_PARAMS + MKINITCPIO ──
+# ── EMBEDDED DATA: BOOT LOADER KEYS + KERNEL_PARAMS + MKINITCPIO ──
 set -g LOADER_DEFAULT "@saved"; set -g LOADER_TIMEOUT 0; set -g LOADER_CONSOLE_MODE keep; set -g LOADER_EDITOR no
 set -g SDBOOT_DEFAULT_ENTRY manual; set -g SDBOOT_OVERWRITE yes; set -g SDBOOT_REMOVE_EXISTING yes; set -g SDBOOT_REMOVE_OBSOLETE yes
 set -g KERNEL_PARAMS amd_pstate=active btusb.enable_autosuspend=n fsck.mode=force fsck.repair=yes iommu=pt ipv6.disable=1 mt7925e.disable_aspm=1 nowatchdog \
@@ -800,8 +803,8 @@ function _content_HOME_.config_MangoHud_MangoHud.conf --description "Generate co
         "gpu_core_clock" \
         "gpu_power" \
         "cpu_stats" \
-        "# cpu_temp intentionally disabled — enable if you want CPU temperature in the HUD" \
-        "# cpu_custom_temp_sensor is inert here — MangoHud reads apu_cpu_temp from gpu_metrics before any hwmon lookup" \
+        "# cpu_temp intentionally disabled — up to MangoHud 0.8.4 it shows 0 °C on this APU" \
+        "# cpu_custom_temp_sensor is inert up to MangoHud 0.8.4, which takes apu_cpu_temp from gpu_metrics before any hwmon lookup" \
         "cpu_mhz" \
         "cpu_power" \
         "vram" \
@@ -1094,10 +1097,10 @@ function _chk_perms --argument-names path expected_perms expected_owner use_sudo
     if test "$_bad" -eq 1; _fail "  $_pd: $_parts[1] $_parts[2] (expected: $expected_perms $expected_owner)"; return 1; end
     return 0
 end
-function _chk_present --argument-names rc label fail_suffix ok_word --description "Emit _ok / _fail based on rc; configurable suffix/word"
-    test -z "$fail_suffix"; and set fail_suffix MISSING; test -z "$ok_word"; and set ok_word present
+function _chk_present --argument-names rc label fail_suffix --description "Emit _ok / _fail based on rc; configurable suffix"
+    test -z "$fail_suffix"; and set fail_suffix MISSING
     if test "$rc" -eq 0
-        _ok "  $label: $ok_word"
+        _ok "  $label: present"
     else
         _fail "  $label: $fail_suffix"
     end
@@ -1143,24 +1146,29 @@ end
 function _ry_sourced_var --argument-names use_sudo file key --description "What bash leaves in KEY of a shell-sourced conf: the count of its KEY= assignments, then s and a string, or a and an array's words; -1 alone: not what the file lists; nothing: no text but comments"
     _ry_sourced_text $use_sudo "$file" | command env LC_ALL=C awk -v K="$key" 'function ex(g, k, i, h, o, c) { for (i = 1; !U && (h = substr(s, i, 1)) != ""; i++) { c = substr(k, 1, 1); o = substr(s, i + 1, 1)
 if (h == "\\\\" && c != "\047") i++; else if (h == c || h == "\047" && c == "$") { if ((k = substr(k, 2)) == "") return i } else if (c ~ /[\047$`]/) continue
-else if (h == "$" && o ~ /[({]/) { k = (o == "(" ? ")" : "}") k; i++ } else if (h ~ /["`]/ || h == "(" && c ~ /^\)?$/) k = (h == "(" ? ")" : h) k
+else if (h == "$" && o ~ /[({[]/ || h == "[" && c == "]") { k = (h == "[" || o == "[" ? "]" : o == "(" ? ")" : "}") k; if (h == "$") i++ } else if (h ~ /["`]/ || h == "(" && c ~ /^\)?$/) k = (h == "(" ? ")" : h) k
 else if (h == "\047" && c != "\"") k = (substr(s, i - 1, 1) == "$" ? "$" : h) k
 else if (h == "#" && !g && c == ")" && substr(s, i - 1, 1) ~ /[ \t\n;&|(]/) while (substr(s, i + 1, 1) ~ /[^\n]/) i++ }; U = 1; return 0 }
-function word(q, d, l, x) { w = ""; for (q = d = 0; s != ""; s = substr(s, l + 1)) { l = 1; if (s ~ /^\\\\\n/) { l = 2; continue }
-if (s ~ /^"/ && (d || ex() || s ~ /^"([^"\\\\]|\\\\.)*"/)) d = !d; else if (d ? match(s, /^[^"\\\\$`]+/) : match(s, /^[^ \t\n;&|<>()"\047\\\\$`]+/)) w = w substr(s, 1, l = RLENGTH)
-else if (d ? s ~ /^\\\\[$`"\\\\]/ : s ~ /^\\\\./) { l = 2; w = w substr(s, 2, 1) } else if (!d && match(s, /^\$\047([^\047\\\\]|\\\\.)*\047/)) w = w substr(s, 3, (l = RLENGTH) - 3); else if (!d && match(s, /^\047[^\047]*\047/)) w = w substr(s, 2, (l = RLENGTH) - 2)
-else if (s ~ /^(`|\$[({])/ && (l = ex()) || match(s, /^\$([A-Za-z_][A-Za-z0-9_]*|[0-9*@#?$!-])/) && (l = RLENGTH)) { x = substr(s, 1, l); gsub(/[ \t\n]+/, " ", x); w = w "\002" x "\003" }
-else if (!d && w ~ /[?*+@!]$/ && s ~ /^\(/ && (l = ex(1))) w = w substr(s, 1, l); else if (d || s ~ /^[$`]/) { l = 1; if (d || s !~ /^\$"/) w = w substr(s, 1, 1) } else break; q = 1 }; return q }
+function br(w, i, j, n, d, e, c, p, r) { for (i = 1; (c = substr(w, i, 1)) != ""; i++) if (c == "\005" && substr(w, i + 1, 1) != "\007") { n = d = e = r = 0; for (j = i + 1; !e && (c = substr(w, j, 1)) != ""; j++) if (c == "\005") d++; else if (c == "\007" && d) d--; else if (!d) { if (c == "\006") p[++n] = j; else if (c == "\007" && (n || r)) e = j; else if (substr(w, j) ~ /^\.\.[^\007]/) r = 1 }
+if (e && n) { p[0] = i; p[n + 1] = e; for (j = 0; j <= n; j++) br(substr(w, 1, i - 1) substr(w, p[j] + 1, p[j + 1] - p[j] - 1) substr(w, e + 1)); return }
+if (e) { c = substr(w, i + 1, e - i - 1); if (c ~ /\006|^(-?[0-9]+\.\.-?[0-9]+|[A-Za-z]\.\.[A-Za-z])(\.\.-?[0-9]+)?$/) { w = substr(w, 1, i - 1) "\002{\003" substr(w, i + 1); e += 2 }; i = e } }
+gsub(/\005/, "{", w); gsub(/\006/, ",", w); gsub(/\007/, "}", w); if (w != "" || Q) v[++m] = w }
+function word(q, d, l, x) { w = ""; Q = 0; for (q = d = 0; s != ""; s = substr(s, l + 1)) { l = 1; if (s ~ /^\\\\\n/) { l = 2; continue }
+if (s ~ /^"/ && (d || ex() || s ~ /^"([^"\\\\]|\\\\.)*"/)) { d = !d; Q = 1 } else if (d ? match(s, /^[^"\\\\$`]+/) : match(s, /^[^ \t\n;&|<>()"\047\\\\$`]+/)) { x = substr(s, 1, l = RLENGTH)
+if (A && !d) { gsub(/[*[]/, "\002&\003", x); gsub(/{/, "\005", x); gsub(/,/, "\006", x); gsub(/}/, "\007", x); gsub(/\?/, "\010", x); if (!q) sub(/^~/, "\002~\003", x) }; w = w x }
+else if (d ? s ~ /^\\\\[$`"\\\\]/ : s ~ /^\\\\./) { l = 2; w = w substr(s, 2, 1) } else if (!d && match(s, /^\$\047([^\047\\\\]|\\\\.)*\047/)) { x = substr(s, 1, l = RLENGTH); Q = 1; w = w (x ~ /\\\\/ ? "\002" x "\003" : substr(x, 3, l - 3)) } else if (!d && match(s, /^\047[^\047]*\047/)) { w = w substr(s, 2, (l = RLENGTH) - 2); Q = 1 }
+else if (s ~ /^(`|\$[({[])/ && (l = ex()) || match(s, /^\$([A-Za-z_][A-Za-z0-9_]*|[0-9*@#?$!-])/) && (l = RLENGTH)) { x = substr(s, 1, l); gsub(/[ \t\n]+/, " ", x); w = w "\002" x "\003" }
+else if (!d && w ~ /[?*+@!\010]$|[*]\003$/ && s ~ /^\(/ && (l = ex(1))) w = w (A ? "\002" substr(s, 1, l) "\003" : substr(s, 1, l)); else if (d || s ~ /^[$`]/) { l = 1; if (d || s !~ /^\$"/) w = w substr(s, 1, 1) } else break; q = 1 }; sub(/\010$/, "?", w); gsub(/\010/, "\002?\003", w); return q }
 function undo() { if (t) { b = 1; y = Y }; t = 0 }
-BEGIN { RS = "\0" } { s = $0; gsub(/[\001-\003]/, "\004", s) }
+BEGIN { RS = "\0" } { s = $0; gsub(/[\001-\003\005-\010]/, "\004", s) }
 END { for (P = 1; s != "";) { if (match(s, /^([ \t]|\\\\\n|#[^\n]*)+/)) { s = substr(s, RLENGTH + 1); continue }
 while (match(s, /^[^ \t\n;&|<>()"\047\\\\$`]+\\\\\n/)) s = substr(s, 1, RLENGTH - 2) substr(s, RLENGTH + 1); if (match(s, /^[0-9]+[<>]/)) s = substr(s, RLENGTH)
 if (match(s, /^(&&|\|\||&>|[\n;&|()<>])/)) { o = substr(s, 1, RLENGTH); s = substr(s, RLENGTH + 1); if (o ~ /[<>]/) { x = s ~ /^<[^<]/; sub(/^[<>&|]*-?[ \t]*/, "", s); word(); if (x) { E = w; gsub(/[^A-Za-z0-9_]/, "[&]", E) }; continue }; if (o == "\n" && E != "") { if (match("\n" s "\n", "\n\t*" E "\n")) s = substr(s, RSTART + RLENGTH - 1); E = "" }; if (o ~ /^[&|]$/) undo(); P = o == "\n" || P && !C && o !~ /[()]/; X = o ~ /\|/; C = t = 0; continue }
 f = 1; if (C || !match(s, /^[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?[+]?=/)) { if (!word()) s = substr(s, 2); else if (!C) { C = w != "export"; undo() }; continue }
-k = substr(s, 1, RLENGTH - 1); s = substr(s, RLENGTH + 1); a = sub(/[+]$/, "", k); m = 0; if (c = s ~ /^\(/) { for (s = substr(s, 2);; v[++m] = w) { sub(/^([ \t\n]|\\\\\n|#[^\n]*)+/, "", s); if (!word()) break }; z = s !~ /^\)/; s = substr(s, 2); if (word()) z = 1 } else { word(); v[1] = w; z = s ~ /^\(/ }
+k = substr(s, 1, RLENGTH - 1); s = substr(s, RLENGTH + 1); a = sub(/[+]$/, "", k); m = 0; if (c = s ~ /^\(/) { A = 1; for (s = substr(s, 2);; br(w)) { sub(/^([ \t\n]|\\\\\n|#[^\n]*)+/, "", s); if (!word()) break }; A = 0; z = s !~ /^\)/; s = substr(s, 2); if (word()) z = 1 } else { word(); v[1] = w; z = s ~ /^\(/ }
 if (!P || X || k != K && index(k, K "[") != 1) continue; if (!t) { t = 1; Y = y }; if (k != K) { b = 1; y = "a"; continue }; if (z) { c = 0; v[1] = "(" }; if (!a) { n++; if (c || y != "a") y = N = b = 0 }
 if (c) { y = "a"; for (i = 1; i <= m; i++) V[++N] = v[i] } else if (a && y == "a" && N) b = 1; else { V[1] = (a && N ? V[1] : "") v[1]; if (!N) N = 1; if (!y) y = "s" }; if (z) b = 1 }
-if (b) print -1; else if (f) { print n + 0; if (y) { print y; for (i = 1; i <= N; i++) { gsub(/\n/, "\001", V[i]); print V[i] } } } }' 2>/dev/null # ex(): the length of the $(...), ${...}, `...`, or "..." that s opens with, or of the (...) of an extglob pattern (g: # is no comment there); 0: it never closes, and none is looked for behind that. word(): the next word, unquoted, with a $x, ${...}, $(...), or `...` as its text between \002 and \003; left as typed, though bash expands them: a ~, $[...], the escapes in $'...', and, in an array, a brace list, [n]=, or a file name pattern. E: what ends a here-document. A line is read to its end while only assignments come, as one behind a command can hang on a condition. -1: a word glued to an array, += of a string to one, one entry set alone, or an assignment bash makes for a single command, on a pipe, or in the background. A line end inside a value: \001
+if (b) print -1; else if (f) { print n + 0; if (y) { print y; for (i = 1; i <= N; i++) { gsub(/\n/, "\001", V[i]); print V[i] } } } }' 2>/dev/null # ex(): the length of the $(...), ${...}, `...`, or "..." that s opens with, or of the (...) of an extglob pattern (g: # is no comment there); 0: it never closes, and none is looked for behind that. word(): the next word, unquoted; between \002 and \003 what bash expands: a $x, ${...}, $(...), $[...], `...`, a $'...' with an escape, and, in an array (A), the sign of a ~, a file name pattern, [n]=, or {1..3}. br(): an array's word with its brace lists expanded; \005, \006, \007, and \010 are its unquoted { , } and ?, of which the last at a word's end is mkinitcpio's. E: what ends a here-document. A line is read to its end while only assignments come, as one behind a command can hang on a condition. -1: a word glued to an array, += of a string to one, one entry set alone, or an assignment bash makes for a single command, on a pipe, or in the background. A line end inside a value: \001
     return $pipestatus[1]
 end
 function _chk_grep --argument-names file pattern label match cmt sec --description "Check a file for a token: a line, a word, or a key's value as its parser reads it"
@@ -1177,20 +1185,24 @@ function _chk_grep --argument-names file pattern label match cmt sec --descripti
     set -l _cg_awk '{ sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, "") } /^#/ { next } NF { print; f=1 } END { exit f ? 0 : 1 }' # whole-line # comments only; exit 1 = no content line
     set -l _cg_nul '{ sub(/\0.*/, "") } ' # what a NUL ends: here its line, as for a reader of C strings (GKeyFile, libkmod)
     set -l _cg_eol 'RS=\n\r?\0?|\r\n?\0?|\0' # systemd's read_line: LF, CR, and NUL each end a line; LF and CR side by side, and a NUL behind them, end one
-    set -l _cg_av # awk: S=sep C=join Q|D=quote E=no empty value K=sysctl G|P=bare W=section
+    set -l _cg_av # awk: S=sep C=join Q|D|U=quote E=no empty value K=sysctl G|P=bare W=section
     switch "$match"
         case kv; set _cg_av -v S== -v G=1; test "$cmt" = hash; or set -a _cg_av -v P=1 # G: MangoHud keeps a bare key, as k=1; P: what GKeyFile rejects fails
-        case sd; set _cg_av -v S== -v C=1 -v $_cg_eol # systemd: a trailing \ joins over comments, a section header that 261 and later refuse ends the reading; left out, among other rare forms: a line that is not UTF-8 ends it too
-        case env; set _cg_av -v S== -v Q=1; string match -q -- '*/environment.d/*' "$file"; and set -a _cg_av -v E=1; set _cg_nul '/\0/ { e = 2; exit } ' # EnvironmentFile=, environment.d: quotes unwrap; one NUL and systemd reads none of the file; E: environment.d skips a key without a value; left out, among other rare forms: \x for x outside quotes, a quote never closed, and a blank in front of a \ that joins nothing
-        case sysctl; set _cg_av -v S== -v K=1 -v $_cg_eol # sysctl.d: a - prefix, / separators, also doubled, in front, and at the end; left out, among other rare forms: the same with dots, and a . between slashes
-        case ws; _resolve_systemd_ver; set _cg_av -v 'S= ' -v D=1; test "$_RY_SYSTEMD_VER" -ge 260 2>/dev/null; and set -a _cg_av -v Q=1 # systemd-boot strips double quotes, from 260 on single ones too (257.11, 258.4, and 259.1 already did, which the major version does not tell)
+        case sd; set _cg_av -v S== -v C=1 -v $_cg_eol # systemd: a trailing \ joins over comments, a section header that 261 and later refuse ends the reading, as does a line that is not UTF-8
+        case env; set _cg_av -v S== -v U=1; string match -q -- '*/environment.d/*' "$file"; and set -a _cg_av -v E=1; set _cg_nul '/\0/ { e = 2; exit } ' # EnvironmentFile=, environment.d: ev() unwraps quotes and escapes; one NUL and systemd reads none of the file; E: environment.d skips a key without a value
+        case sysctl; set _cg_av -v S== -v K=1 -v $_cg_eol # sysctl.d: a - prefix, and separators (/ or .) also doubled, in front, or at the end; one alone between two of the other kind counts for nothing
+        case ws; _resolve_systemd_ver; set _cg_av -v 'S= ' -v D=1; test "$_RY_SD_SQ" = 1; and set -a _cg_av -v Q=1 # systemd-boot strips double quotes, from 257.11, 258.4, 259.1, and 260 on single ones too
             set _cg_nul 'z { exit } { z = sub(/\0.*/, "") } ' # and its text ends at the first NUL
     end
-    set -q _cg_av[1]; and set -a _cg_av -v "W=$sec"; and set _cg_awk '{ sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, "") } /^#/ { next }
+    set -q _cg_av[1]; and set -a _cg_av -v "W=$sec"; and set _cg_awk 'function ev(v, o, q, i, c, n) { for (i = 1; (c = substr(v, i, 1)) != ""; i++) { if (q == "\047") { if (c == q) q = ""; else o = o c; continue }
+if (q == "\"") { if (c == q) q = ""; else if (c == "\\\\") { c = substr(v, ++i, 1); o = o (c ~ /["\\\\$`]/ ? "" : "\\\\") c } else if (c != "\005") o = o c; continue }
+if (q == "") { if (c ~ /[[:space:]]/) continue; if (c ~ /["\047]/) { q = c; continue } }; q = "v"; if (c == "\\\\") c = substr(v, ++i, 1); else if (c == "\005") c = ""; else if (c ~ /[[:space:]]/) { o = o c; continue }; o = o c; n = length(o) }; return q == "v" ? substr(o, 1, n) : o }
+{ sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, "") } /^#/ { next }
+C && !/^;/ { t = $0; gsub(/[\302-\337][\200-\277]|\340[\240-\277][\200-\277]|[\341-\357][\200-\277][\200-\277]|\360[\220-\277][\200-\277][\200-\277]|[\361-\363][\200-\277][\200-\277][\200-\277]|\364[\200-\217][\200-\277][\200-\277]/, "", t); if (t ~ /[\200-\377]/) { f = 1; exit } }
 P && NF { if ($0 ~ /^\[/) { if ($0 ~ /^\[[^][[:cntrl:]]+\]$/) g = 1; else { e = 1; exit } } else if (!g || $0 !~ /^[^]=[]*[^]=[ ](\[[[:alnum:]_.@-]*\])?[[:space:]]*=/) { e = 1; exit } }
 C && /^\[/ && !/^\[[^[*?"\047\\\\[:cntrl:]]+\]$/ { f = 1; exit } W != "" && /^\[.*\]$/ { s = $0; f = 1; next }
-NF { f=1; if (W != "" && s != "[" W "]") next; i=(S == "=" ? index($0, "=") : match($0, /[[:space:]]/)); k=(i ? substr($0, 1, i-1) : $0); v=(i ? substr($0, i+1) : ""); sub(/[[:space:]]+$/, "", k); sub(/^[[:space:]]+/, "", v); if (Q && v ~ /^(".*"|\047.*\047)$/ || D && v ~ /^".*"$/) v = substr(v, 2, length(v) - 2); if (E && v == "") next; if (K)
-{ d = sub(/^-[[:space:]]*/, "", k); if (k ~ /^[^.]*\//) { gsub(/^\/+|\/+$/, "", k); gsub(/\./, "\001", k); gsub(/\/+/, ".", k); gsub(/\001/, "/", k) } }; if (i || G || (K && d)) a[s SUBSEP k]=(i ? k S v (G && !P && v == "1" ? "\n" k : "") : k) } END { if (e) exit e + 2; for (x in a) print a[x]; exit f ? 0 : 1 }' # per section, each key's last assignment wins
+NF { f=1; if (W != "" && s != "[" W "]") next; i=(S == "=" ? index($0, "=") : match($0, /[[:space:]]/)); k=(i ? substr($0, 1, i-1) : $0); v=(i ? substr($0, i+1) : ""); sub(/[[:space:]]+$/, "", k); sub(/^[[:space:]]+/, "", v); if (U) v = ev(v); else if (Q && v ~ /^(".*"|\047.*\047)$/ || D && v ~ /^".*"$/) v = substr(v, 2, length(v) - 2); if (E && v == "") next; if (K)
+{ d = sub(/^-[[:space:]]*/, "", k); if (k ~ /^[^.]*\//) { while (sub(/(^|\/)\.(\/|$)/, "/", k)); gsub(/^\/+|\/+$/, "", k); gsub(/\./, "\001", k); gsub(/\/+/, ".", k); gsub(/\001/, "/", k) } else { while (sub(/(^|\.)\/(\.|$)/, ".", k)); gsub(/^\.+|\.+$/, "", k); gsub(/\.+/, ".", k) } }; if (i || G || (K && d)) a[s SUBSEP k]=(i ? k S v (G && !P && v == "1" ? "\n" k : "") : k) } END { if (e) exit e + 2; for (x in a) print a[x]; exit f ? 0 : 1 }' # per section, each key's last assignment wins
     if test "$cmt" = inline; or begin; not contains -- "$match" line kv sd env sysctl ws; and test "$cmt" != udev; end; set _cg_awk '{ sub(/[[:space:]]+#.*$/, "") } '$_cg_awk; end # word checks, nft: a trailing # comment too
     test "$cmt" = hash; and set _cg_nul; and set _cg_awk '{ sub(/#.*$/, ""); if (match($0, /=[^\0]*/)) $0 = substr($0, 1, RSTART + RLENGTH - 1) } '$_cg_awk # MangoHud: a # anywhere starts a comment; a NUL ends a value, but a key with one is unknown
     test "$cmt" = udev; and set _cg_av -v "X= $sec " -v $_cg_eol; and set _cg_awk '{ l = " " FNR " "; if ($0 !~ /^[[:space:]]*#/) while (/\\\\$/ && (getline n) > 0) { if (n ~ /^[[:space:]]*#/) continue; sub(/^[[:space:]]+/, "", n); $0 = substr($0, 1, length($0) - 1) n }
@@ -1199,8 +1211,8 @@ if (!match(t, /^(ei|ie|e)"([^"\\\\]|\\\\.)*"/) && !match(t, /^i?"([^"\\\\]|\\\\+
 if (t != "" || index(X, l)) { f = f || $0 ~ /^[[:space:]]*[^[:space:]#]/; next } } '$_cg_awk # udev joins \ lines, then drops a rule it cannot parse; sec: line numbers of the rules udevadm says it ignores
     set _cg_awk "$_cg_nul$_cg_awk"
     contains -- "$match" sd env; and set _cg_awk '{ while ($0 !~ /^[[:space:]]*[#;]/) { t = $0
-q = !C && match(t, /^[^=]*=([[:space:]]|"([^"\\\\]|\\\\.)*"|\047[^\047]*\047)*/) ? substr(t, RLENGTH + 1, 1) : ""; j = q != "\047" && match(t, /\\\\+$/) && RLENGTH % 2; if (!j && q !~ /["\047]/) break; if ((getline n) <= 0) { if (j && (C || t !~ /[[:space:]]\\\\$/)) sub(/\\\\$/, ""); break }
-if (C && n ~ /^[[:space:]]*[#;]/) continue; $0 = (j ? substr(t, 1, length(t) - 1) : t "\001") (C ? " " : "") n } } '$_cg_awk # an odd run of trailing \ joins the next line, unless in a comment or '...'; env: so does an open quote, its newline kept as \001
+q = !C && match(t, /^[^=]*=([[:space:]]|"([^"\\\\]|\\\\.)*"|\047[^\047]*\047)*/) ? substr(t, RLENGTH + 1, 1) : ""; j = q != "\047" && match(t, /\\\\+$/) && RLENGTH % 2; if (!j && q !~ /["\047]/) break; if ((getline n) <= 0) { if (j) sub(/\\\\$/, C ? "" : "\005"); break }
+if (C && n ~ /^[[:space:]]*[#;]/) continue; $0 = (j ? substr(t, 1, length(t) - 1) : t "\001") (C ? " " : j ? "\005" : "") n } } '$_cg_awk # an odd run of trailing \ joins the next line, unless in a comment or '...'; env: so does an open quote, its newline kept as \001, and a joined one as \005, as a blank in front of it belongs to the value
     _as $use_sudo env LC_ALL=C awk $_cg_av "$_cg_awk" "$file" 2>/dev/null | command grep $_grep_flags -- "$pattern" >/dev/null 2>/dev/null; set -l _ps $pipestatus # LC_ALL=C: in a UTF-8 locale . and [^x] stop at a byte that is not UTF-8
     _cg_grade "$label" "$pattern" $use_sudo "$_ps[1]" "$_ps[2]"
 end
@@ -1227,10 +1239,13 @@ function _cg_grade --argument-names label pattern use_sudo s1 g --description "_
             _warn "  $label: grep error rc=$g (binary/IO/regex) — cannot determine presence"; return 1
     end
 end
-function _chk_token_in --argument-names line token label opt --description "Verify a token is present in a config line, bounded by whitespace, parens, =, or quotes"
+function _chk_token_in --argument-names line token label opt ok_word --description "Verify a token is present in a config line, bounded by whitespace, parens, =, or quotes; WARN where bash expands a part of the line (\x02), which can hold it"
+    test -n "$ok_word"; or set ok_word present
     set -l _re (string escape --style=regex -- "$token"); test "$opt" = '?'; and set _re "$_re\\??" # mkinitcpio MODULES: name? loads only if present
     if string match -qr -- "(^|[\\s(=\"'])$_re([\\s)\"']|\$)" "$line"
-        _ok "  $label: present"
+        _ok "  $label: $ok_word"
+    else if string match -q -- '*'\x02'*' "$line"
+        _warn "  $label: cannot check (bash expands part of the array)"
     else
         _fail "  $label: MISSING"
     end
@@ -1434,31 +1449,32 @@ function _vsb_mkinitcpio --description "_verify_static_boot sub: /etc/mkinitcpio
     _echo "── mkinitcpio.conf ──"; _chk_file /etc/mkinitcpio.conf; or return 0
     if not test -r /etc/mkinitcpio.conf; and not sudo -n true 2>/dev/null; _warn "  /etc/mkinitcpio.conf: unreadable (sudo cache lapsed) — array checks skipped"; return 0; end # an empty read would FAIL every token
     _chk_bash_syntax /etc/mkinitcpio.conf "mkinitcpio builds no image" -O extglob; or return 0 # extglob: as mkinitcpio sets it
-    set -l modules_line (_ry_mkinitcpio_array MODULES); or begin; _vsb_mki_unread $status; return 0; end; _echo "  Config: $modules_line"
+    set -l modules_line (_ry_mkinitcpio_array MODULES raw); or begin; _vsb_mki_unread $status; return 0; end; _echo "  Config: "(string replace -ar -- '[\x02\x03]' '' "$modules_line")
     if contains -- amdgpu $MKINITCPIO_MODULES # the generator emits only what the tunable lists
-        string match -qr -- '(^|[\s(="\'])amdgpu\??([\s)"\']|$)' "$modules_line" # amdgpu? is mkinitcpio's optional form
-        _chk_present $status amdgpu MISSING "present (early KMS)"
+        _chk_token_in "$modules_line" amdgpu amdgpu '?' "present (early KMS)" # amdgpu? is mkinitcpio's optional form
     end
     for mod in $MKINITCPIO_MODULES; test "$mod" = amdgpu; and continue; _chk_token_in "$modules_line" "$mod" "$mod" '?'; end
     for _mka in BINARIES FILES # generator emits both empty; a populated array is drift
         set -l _mkl (_ry_mkinitcpio_array $_mka); or begin; _vsb_mki_unread $status; return 0; end
         if string match -qr -- "^$_mka=\\(\\s*\\)\$" "$_mkl"; _ok "  $_mka=(): empty"; else if test -z "$_mkl"; _fail "  $_mka: no $_mka= line (expected: an empty array)"; else; _fail "  $_mka: $_mkl (expected: an empty array)"; end
     end
-    set -l hooks_line (_ry_mkinitcpio_array HOOKS); or begin; _vsb_mki_unread $status; return 0; end; _echo "  Config: $hooks_line"
+    set -l hooks_line (_ry_mkinitcpio_array HOOKS raw); or begin; _vsb_mki_unread $status; return 0; end; _echo "  Config: "(string replace -ar -- '[\x02\x03]' '' "$hooks_line")
     for hook in $MKINITCPIO_HOOKS; _chk_token_in "$hooks_line" "$hook" "$hook"; end
-    set -l comp_line (_ry_mkinitcpio_array COMPRESSION); or begin; _vsb_mki_unread $status; return 0; end
+    set -l comp_line (_ry_mkinitcpio_array COMPRESSION raw); or begin; _vsb_mki_unread $status; return 0; end
     _chk_token_in "$comp_line" "$MKINITCPIO_COMPRESSION" "COMPRESSION=$MKINITCPIO_COMPRESSION" # whole token: zstdmt is not zstd
     if set -q MKINITCPIO_COMPRESSION_OPTIONS; and test -n "$MKINITCPIO_COMPRESSION_OPTIONS"
-        set -l comp_opts_line (_ry_mkinitcpio_array COMPRESSION_OPTIONS); or begin; _vsb_mki_unread $status; return 0; end; set -l _missing
+        set -l comp_opts_line (_ry_mkinitcpio_array COMPRESSION_OPTIONS raw); or begin; _vsb_mki_unread $status; return 0; end; set -l _missing
         for _co in $MKINITCPIO_COMPRESSION_OPTIONS; set -l _co_re (string escape --style=regex -- "$_co"); string match -qr -- "(^|[\\s(=\"'])$_co_re([\\s)\"']|\$)" "$comp_opts_line"; or set -a _missing "$_co"; end
         if test (count $_missing) -eq 0
             _ok "  COMPRESSION_OPTIONS=$MKINITCPIO_COMPRESSION_OPTIONS: present"
+        else if string match -q -- '*'\x02'*' "$comp_opts_line"
+            _warn "  COMPRESSION_OPTIONS: cannot check (bash expands part of the array)"
         else
             _fail "  COMPRESSION_OPTIONS: missing tokens: $_missing"
         end
     end
 end
-function _vsb_preset_values --argument-names key --description "_vsb_mkinitcpio_dropins, _vsb_syu_hint, _vsb_fix, and _vsb_entries sub: Preset _config or _image values (key), as root where needed (rc 2 = sudo lapse)"
+function _vsb_preset_values --argument-names key --description "_vsb_mkinitcpio_dropins, _vsb_syu_hint, _vsb_fix, and _vsb_entries sub: Preset _config, _image, or _options values (key), as root where needed (rc 2 = sudo lapse)"
     set -l _d /etc/mkinitcpio.d; set -l _pf /etc/mkinitcpio.d/*.preset
     if test -d "$_d"; and begin; not test -r "$_d"; or not test -x "$_d"; end # a 0700 or x-only dir hides its presets: list as root
         set _pf (sudo -n find -H $_d -maxdepth 1 -name '*.preset' -not -name '.*' -print0 2>/dev/null | string split0); test "$pipestatus[1]" -eq 0; or begin; sudo -n true 2>/dev/null; or return 2; return 1; end; test (count $_pf) -gt 1; and set _pf (path sort -- $_pf)
@@ -1478,7 +1494,7 @@ END { if (!ps) { for (k in C) if (C[k] != "") print C[k]; exit } for (i = 1; i <
     set -q _l[1]; and printf '%s\n' $_l # an empty _config passes no -c
     return 0
 end
-function _vsb_mkinitcpio_dropins --description "_verify_static_boot sub: List conf.d drop-ins and preset _config that outrank mkinitcpio.conf"
+function _vsb_mkinitcpio_dropins --description "_verify_static_boot sub: List conf.d drop-ins and preset _config and _options that outrank mkinitcpio.conf"
     _echo "── mkinitcpio drop-ins ──"
     _vsb_dropins mkinitcpio /etc/mkinitcpio.conf true false "HOOKS and MODULES" MKINITCPIO_DROPIN_PRESENT /etc/mkinitcpio.conf.d # upstream find -xtype f: dotfiles count; a linked dir is skipped
     set -l _pc (_vsb_preset_values config); set -l _pcr $status; set -l _pw "read error"; test "$_pcr" -eq 2; and set _pw "sudo cache lapsed"
@@ -1486,12 +1502,14 @@ function _vsb_mkinitcpio_dropins --description "_verify_static_boot sub: List co
     set -l _po (string match -v -- /etc/mkinitcpio.conf $_pc | path sort -u) # a preset _config makes mkinitcpio -P pass -c
     set -q _po[1]; and _warn "  A mkinitcpio preset builds from $_po, not /etc/mkinitcpio.conf, and skips mkinitcpio.conf.d"
     set -q _pc[1]; and not set -q _po[1]; and _info "  A mkinitcpio preset sets _config=/etc/mkinitcpio.conf: mkinitcpio -P passes -c, so that preset skips mkinitcpio.conf.d"
+    set -l _px (_vsb_preset_values options | string replace -ra -- '(^|[( ])(-S|--skiphooks)[= ]?autodetect(?=[ )]|$)' '$1' | string match -r -- '.*(?:^|[( ])(?:-[cAzS]|--(?:config|compress|addhooks|skiphooks)).*' | path sort -u) # a fallback image leaves out autodetect
+    set -q _px[1]; and _warn "  A mkinitcpio preset passes options that override mkinitcpio.conf: "(string trim --chars='() ' -- $_px | string join -- '; ')
     set -q _pc[1]; and _log "MKINITCPIO_PRESET_CONFIG: "(path sort -u -- $_pc | string join -- ', ')" (mkinitcpio -P passes -c: mkinitcpio.conf.d skipped)"
 end
 
 # ── VERIFY-STATIC: BOOT (ENTRIES + REPAIR HINTS + ORCHESTRATOR) ──
 function _vsb_entry_read --argument-names e --description "_vsb_entries, _vsb_entry_options, and _vsb_entry_images sub: An entry as systemd-boot parses it: one line per linux, initrd, and options key, then its type"
-    _resolve_systemd_ver; set -l _sq 0; test "$_RY_SYSTEMD_VER" -ge 260 2>/dev/null; and set _sq 1 # single quotes, as _chk_grep's ws mode
+    _resolve_systemd_ver; set -l _sq 0; test "$_RY_SD_SQ" = 1; and set _sq 1 # single quotes, as _chk_grep's ws mode
     set -l _nb 0; test "$_RY_SYSTEMD_VER" -ge 263 2>/dev/null; and set _nb 1 # efi-next-boot: a kind of its own from 263 on, an unknown key before
     _as true env LC_ALL=C awk -v Q=$_sq -v N=$_nb 'BEGIN { RS = "\0"; t = "none" }
 NR == 1 { n = split($0, L, /[\r\n]/); for (i = 1; i <= n; i++) { s = L[i]; gsub(/^[ \t]+|[ \t]+$/, "", s); if (s ~ /^#/ || !match(s, /[ \t]+/)) continue
@@ -1501,7 +1519,7 @@ if (k ~ /^(linux|uki|uki-url|efi)$/ || N && k == "efi-next-boot") { if (t != "no
 if (k != "options") gsub(/\\\\/, "/", v); if (k ~ /^(linux|initrd|options)$/) print k, v } }
 END { print t }' "$e" 2>/dev/null # the text ends at the first NUL, a CR ends a line too, a key with no value is no key, and \ in a path reads as /; LC_ALL=C: in a UTF-8 locale gawk rewrites a byte that is not UTF-8
 end
-function _vsb_entry_options --description "_vsb_entries sub: Assert each non-fallback linux entry carries every KERNEL_PARAMS token, with no unmanaged value after it, and names the mounted root"
+function _vsb_entry_options --description "_vsb_entries sub: Assert each non-fallback linux entry carries every KERNEL_PARAMS token and rw, with no unmanaged value after it, and names the mounted root"
     set -l _chk 0; set -l _told
     for _e in $argv
         set -l _n (command basename -- "$_e")
@@ -1513,14 +1531,14 @@ function _vsb_entry_options --description "_vsb_entries sub: Assert each non-fal
             _warn "  $_n: unreadable (read error) — cannot compare against KERNEL_PARAMS"; continue
         end
         set -l _missing; set -l _over
-        for _p in $KERNEL_PARAMS
+        for _p in $KERNEL_PARAMS rw
             set -l _x (_kp_last "$_opts" "$_p"); and continue
             set -q _x[1]; and set -a _over "$_p ($_x)"; or set -a _missing "$_p"
         end
         set -q _missing[1]; and _fail "  $_n: missing "(count $_missing)" kernel parameter(s): $_missing"
         set -q _over[1]; and _fail "  $_n: another value follows "(count $_over)" kernel parameter(s): $_over"
         if not set -q _missing[1]; and not set -q _over[1]
-            _ok "  $_n: all "(count $KERNEL_PARAMS)" kernel parameters present"
+            _ok "  $_n: all "(count $KERNEL_PARAMS)" kernel parameters and rw present"
         else
             set -l _fx (_vsb_fix options "$_n" $_ls); contains -- "$_fx" $_told; or _info "  ↳ $_fx"; set -a _told "$_fx" # each hint once
         end
@@ -1559,7 +1577,7 @@ function _vsb_syu_hint --description "_vsb_fix sub: The pacman command to type f
         set -q _bad[1]; and set -a _rm "$_bad"; and set _new " and write a preset that builds an initramfs"
     end
     set -q _rm[1]; and set -p _left sudo rm -f $_rm '&&'; set -q _left[1]; and set -p _left "reinstall the kernel, so that its pacman hooks run$_new:"
-    set -l _qm (_ry_pac_bounded false env LC_ALL=C pacman -Qmq -- $argv 2>&1) (for _db in /var/lib/pacman/sync/*.db; test -s "$_db"; or echo "$_db: empty"; end); string match -q -- '*: *' $_qm; and set _qm # the names no repository has, which -Syu refuses; with a warning or error, as for a database not downloaded, or an empty database, as a full disk leaves it, the list proves nothing
+    set -l _qm; set -l _rp (_ry_pac_bounded false pacman-conf --config /etc/pacman.conf --repo-list 2>/dev/null); set -q _rp[1]; and _ry_pac_local -Qq pacman >/dev/null 2>/dev/null; and set _qm (printf '%s\n' "[options]" "DBPath = $_RY_PAC_DBP" "SigLevel = Never" "["$_rp"]" | _ry_pac_bounded false env LC_ALL=C pacman --config /dev/stdin -Qmq -- $argv 2>&1) (for _db in /var/lib/pacman/sync/*.db; test -s "$_db"; or echo "$_db: empty"; end); string match -q -- '*: *' $_qm; and set _qm # the names no repository has, which -Syu refuses; with a warning or error, as for a database not downloaded, or an empty database, as a full disk leaves it, the list proves nothing
     set -l _syu; set -l _u; for _kn in $argv; contains -- "$_kn" $_qm; and set -a _u (string escape -- "$_kn"); or set -a _syu (string escape -- "$_kn"); end
     set -q _syu[1]; and set _syu (string join ' ' -- (_hand_sudo) pacman -Syu $_ow $_syu)
     set -q _u[1]; and set _u (string join ' ' -- (_hand_sudo) pacman -U $_ow "with the package file of" (string join ' and ' -- $_u))", which no repository has"
@@ -1597,7 +1615,11 @@ function _vsb_fix --argument-names lost --description "_vsb_entries, _vsb_entry_
         set _gen "once the running system has the profile's options, as after a reboot, make this entry again: $_eac"
     end
     switch "$lost"
-        case entry; set -a _s "$_gen"
+        case entry
+            set -l _uk (_vsb_preset_values uki; _vsb_preset_values efi_image); set -l _ui (_vsb_preset_values image)
+            if set -q _uk[1]; and not set -q _ui[1] # by hand; the UKIs of sdboot-manage's own USE_UKI=yes go with gen
+                set -a _s "unified kernel images alone are not supported: in /etc/mkinitcpio.d/*.preset, set default_image= in place of default_uki=, then sudo env -C / mkinitcpio -P && $_gen"
+            else; set -a _s "$_gen"; end
         case options; set _s "$_how — $_gen"
         case image
             set -l _kn (string replace -rf -- '^(.*/)?vmlinuz-' '' $argv[2..])
@@ -1955,10 +1977,7 @@ end
 function _verify_static_packages --description "Verify PKGS_ADD, EXPECTED_VULKAN_PKGS, PKGS_DEL, pacman.conf"
     _echo "PACKAGES"; set -l _installed_pkgs
     if not command -q pacman; _warn "  pacman absent — package checks skipped"; return 0; end
-    set _installed_pkgs (_ry_pac_bounded false pacman -Qq 2>/dev/null); set -l _qq_rc $status # -Q takes no db.lck, but reads pacman.conf and its Include= files before the local db
-    if test "$_qq_rc" -ne 0; and command -q sudo # pacman.conf or an Include= file only root reads: root's pacman-conf names DBPath, the user lists it with no config; a root pacman runs gpg, which can rewrite the keyring's trustdb
-        set -l _dbp (_ry_pac_bounded true pacman-conf --config /etc/pacman.conf DBPath 2>/dev/null); and set _installed_pkgs (_ry_pac_bounded false pacman --config /dev/null --dbpath "$_dbp" -Qq 2>/dev/null); and set _qq_rc 0
-    end
+    set _installed_pkgs (_ry_pac_local -Qq 2>/dev/null); set -l _qq_rc $status # -Q takes no db.lck
     if test "$_qq_rc" -ne 0; set -l _why "pacman.conf or an Include= file unreadable or invalid, or the local database unreadable"; command -q sudo; and not sudo -n true 2>/dev/null; and set _why "sudo cache lapsed, so root's pacman-conf did not run"; set -q _RY_PAC_STALLED; and set _why "$_RY_PAC_STALLED"; _warn "  pacman -Qq failed (rc=$_qq_rc: $_why) — package checks skipped"; _log "VERIFY_PKGS_QQ_FAIL: pacman -Qq rc=$_qq_rc"; set -q _RY_PAC_STALLED; or _vsp_pacman_conf; return 0; end
     _vsp_required $_installed_pkgs; _vsp_removed $_installed_pkgs; _vsp_pacman_conf
 end
@@ -2141,10 +2160,8 @@ function _vsc_strays --description "_verify_static_checksum sub: Unmanaged files
     if test (count $_stray) -gt 0; and not command -q pacman
         set _qo_ok false
     else if test (count $_stray) -gt 0
-        set _owners (_ry_pac_bounded false env LC_ALL=C pacman -Qo -- $_stray 2>/dev/null) # one query; unowned paths go to stderr; C pins 'is owned by' text
-        if not set -q _owners[1]; and not _ry_pac_bounded false pacman -Qq pacman >/dev/null 2>/dev/null # pacman.conf or an Include= file only root reads: root's DBPath, as _verify_static_packages
-            set -l _dbp (_ry_pac_bounded true pacman-conf --config /etc/pacman.conf DBPath 2>/dev/null); and _ry_pac_bounded false pacman --config /dev/null --dbpath "$_dbp" -Qq pacman >/dev/null 2>/dev/null; and begin; set _owners (_ry_pac_bounded false env LC_ALL=C pacman --config /dev/null --dbpath "$_dbp" -Qo -- $_stray 2>/dev/null); true; end; or set _qo_ok false
-        end
+        set _owners (_ry_pac_local -Qo -- $_stray 2>/dev/null) # one query; unowned paths go to stderr; C pins 'is owned by' text
+        not set -q _owners[1]; and not _ry_pac_local -Qq pacman >/dev/null 2>/dev/null; and set _qo_ok false
     end
     if test "$_qo_ok" = false # no owner read: every candidate prints as Stray:, package files included
         set -l _why "pacman.conf or an Include= file unreadable or invalid, or the local database unreadable"; command -q sudo; and not sudo -n true 2>/dev/null; and set _why "sudo cache lapsed, so root's pacman-conf did not run"; set -q _RY_PAC_STALLED; and set _why "$_RY_PAC_STALLED"; command -q pacman; or set _why "pacman absent"
@@ -3069,6 +3086,7 @@ function _vre_regdom --description "_verify_runtime_env sub: Wireless regulatory
             set _on " on "(string join ', ' -- $_off)
             contains -- "global (country $COUNTRY)" $_rd; and set _fix "the card manages its own domain, and its driver ignores a repeated iw reg set $COUNTRY: reboot"
         end
+        string match -qr -- '^global \(country (?!00|'"$COUNTRY"')' $_rd; and not string match -q -- 'phy#*' "$_off[1]"; and set _fix "an access point's country is in force, and the kernel ignores iw reg set until Wi-Fi disconnects: disconnect it, then sudo iw reg set $COUNTRY"
         _warn "  Regulatory domain: country $COUNTRY not active$_on — $_fix"
     end
 end
@@ -3271,6 +3289,13 @@ function _ry_pac_bounded --argument-names use_sudo --description "Run a pacman o
     set -l _fg --foreground; set -q _RY_ON_HUP[1]; or set _fg # SIGHUP ignored: a process group of its own, for a closing shell sends SIGHUP to this run's, and pacman catches even an ignored one
     _as $use_sudo timeout $_fg --kill-after=1 30 $argv[2..]; set -l _rc $status; contains -- "$_rc" 124 137; or return $_rc
     set -g _RY_PAC_STALLED "no answer within 30 s, as when pacman.conf or an Include= file is a FIFO"; return 124
+end
+function _ry_pac_local --description "A pacman query of the local database alone (rc 3: pacman.conf unread): with that file's repositories pacman checks their signatures, and GnuPG makes a missing /run/user/UID/gnupg"
+    if not set -q _RY_PAC_DBP
+        set -l _d (_ry_pac_bounded false pacman-conf --config /etc/pacman.conf DBPath 2>/dev/null); or set _d (command -q sudo; and _ry_pac_bounded true pacman-conf --config /etc/pacman.conf DBPath 2>/dev/null); or return 3 # it or an Include= file may be for root alone
+        set -g _RY_PAC_DBP $_d
+    end
+    _ry_pac_bounded false env LC_ALL=C pacman --config /dev/null --dbpath "$_RY_PAC_DBP" $argv
 end
 function _has_user_bus_active --description "True when a user bus socket exists or the user systemd manager answers"
     set -q XDG_RUNTIME_DIR; and test -S "$XDG_RUNTIME_DIR/bus"; and return 0
